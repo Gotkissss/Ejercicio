@@ -77,17 +77,17 @@ function SyncNote({ status, message, waiting }: { status: string; message: strin
       </div>
     );
   }
-  if (status !== 'offline' && status !== 'error') return null;
+  if (status !== 'offline' && status !== 'error' && status !== 'login') return null;
   const Icon = waiting ? CloudUpload : CloudOff;
   const pending = waiting === 1 ? '1 cambio por subir' : `${waiting} cambios por subir`;
   return (
-    <button className="habits-sync" onClick={() => void syncHabits()} aria-live="polite">
+    <button className="habits-sync" onClick={() => (status === 'login' ? window.location.reload() : void syncHabits())} aria-live="polite">
       <Icon size={18} aria-hidden />
       <span className="grow">
-        {status === 'offline' ? 'Sin conexión' : message}
+        {status === 'offline' ? 'Sin conexión' : message.replace(/\.$/, '')}
         {waiting > 0 && `. ${pending}`}
       </span>
-      <span className="habits-retry">Reintentar</span>
+      <span className="habits-retry">{status === 'login' ? 'Entrar' : 'Reintentar'}</span>
     </button>
   );
 }

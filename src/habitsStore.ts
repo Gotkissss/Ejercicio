@@ -6,7 +6,7 @@ import { localDate } from './lib/units';
  * Hábitos: la verdad vive en Notion y el teléfono guarda una copia. Cada toque se
  * ve al instante, queda en `pending` y se sube en cuanto hay conexión.
  */
-export type HabitsStatus = 'loading' | 'ok' | 'offline' | 'no-token' | 'no-password' | 'error';
+export type HabitsStatus = 'loading' | 'ok' | 'offline' | 'no-token' | 'no-password' | 'login' | 'error';
 
 interface State {
   habits: Habit[];
@@ -64,7 +64,7 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
 
 function fail(e: unknown) {
   if (e instanceof ApiError) {
-    const known = e.code === 'no-token' || e.code === 'no-password';
+    const known = ['no-token', 'no-password', 'login'].includes(e.code);
     set({ status: known ? (e.code as HabitsStatus) : 'error', message: e.message });
   } else set({ status: 'offline', message: '' });
 }

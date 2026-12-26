@@ -69,6 +69,8 @@ Para subir cambios después: `git add .`, `git commit -m "lo que cambiaste"` y `
 
    - `NOTION_TOKEN` = el token de tu integración de Notion (para la sección Hábitos)
 
+   La contraseña se escribe una vez por dispositivo y la sesión queda guardada (se renueva con el uso). Cambiarla cierra todas las sesiones, por ejemplo si pierdes el teléfono.
+
    Railway vuelve a desplegar solo. Sin usuario y contraseña la app queda abierta a cualquiera con el enlace, y los hábitos no se activan.
 4. **Dominio público:** pestaña **Settings** → **Networking** → **Generate Domain**. Obtendrás algo como `https://mi-rutina-production.up.railway.app`.
 5. Cada `git push` a `main` vuelve a desplegar automáticamente.

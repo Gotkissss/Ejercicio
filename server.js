@@ -1,13 +1,13 @@
 // Servidor mínimo para producción (Railway): sirve el build estático de Vite,
-// protege todo con HTTP Basic Auth si APP_USER y APP_PASSWORD existen, y
+// pide usuario y contraseña si APP_USER y APP_PASSWORD existen (ver server/session.js), y
 // expone un proxy opcional a la API de MuscleWiki (apagado por defecto).
 import express from 'express';
-import { timingSafeEqual } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Readable } from 'node:stream';
 import { createHabits } from './server/habits.js';
+import { createSession, loginPage } from './server/session.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DIST = join(__dirname, 'dist');
@@ -25,35 +25,34 @@ const habits = NOTION_TOKEN ? createHabits({ token: NOTION_TOKEN, databaseId: pr
 
 const app = express();
 app.disable('x-powered-by');
-app.set('trust proxy', true);
-
-function safeEqual(a, b) {
-  const ba = Buffer.from(a);
-  const bb = Buffer.from(b);
-  if (ba.length !== bb.length) {
-    timingSafeEqual(ba, ba); // tiempo constante aunque la longitud no coincida
-    return false;
-  }
-  return timingSafeEqual(ba, bb);
-}
-
-if (AUTH_ENABLED) {
-  app.use((req, res, next) => {
-    const header = req.headers.authorization || '';
-    const [scheme, encoded] = header.split(' ');
-    if (scheme === 'Basic' && encoded) {
-      const decoded = Buffer.from(encoded, 'base64').toString('utf8');
-      const sep = decoded.indexOf(':');
-      const user = decoded.slice(0, sep);
-      const pass = decoded.slice(sep + 1);
-      if (sep > -1 && safeEqual(user, APP_USER) && safeEqual(pass, APP_PASSWORD)) return next();
-    }
-    res.set('WWW-Authenticate', 'Basic realm="Mi Rutina", charset="UTF-8"');
-    res.status(401).send('Autenticación requerida');
-  });
-}
+app.set('trust proxy', 1); // solo se confía en el proxy de Railway
 
 app.get('/healthz', (_req, res) => res.json({ ok: true }));
+
+if (AUTH_ENABLED) {
+  const session = createSession({ user: APP_USER.trim(), password: APP_PASSWORD });
+  // Lo que el teléfono pide sin sesión para instalar la app: solo íconos y manifest.
+  const PUBLIC = /^\/(icons\/[\w-]+\.png|icon\.svg|manifest\.webmanifest)$/;
+
+  app.post('/login', express.urlencoded({ extended: false, limit: '4kb' }), (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (session.blocked(req.ip)) return res.status(429).send(loginPage('Demasiados intentos. Espera 15 minutos.'));
+    if (!session.login(req.ip, req.body?.user, req.body?.password)) return res.status(401).send(loginPage('Usuario o contraseña incorrectos.'));
+    res.append('Set-Cookie', session.cookie(req.secure)).redirect(303, '/');
+  });
+
+  app.use((req, res, next) => {
+    const issued = session.read(req.headers.cookie);
+    if (issued !== null) {
+      if (session.stale(issued)) res.append('Set-Cookie', session.cookie(req.secure));
+      return next();
+    }
+    if (PUBLIC.test(req.path)) return next();
+    res.set('Cache-Control', 'no-store').status(401);
+    if (req.path.startsWith('/api/')) return res.json({ code: 'login', error: 'Tu sesión terminó.' });
+    res.send(loginPage());
+  });
+}
 
 // Configuración pública para el cliente (nunca expone la llave).
 app.get('/api/config', (_req, res) => {
@@ -151,7 +150,7 @@ app.use((req, res, next) => {
 
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`Mi Rutina escuchando en el puerto ${PORT}`);
-  console.log(`Basic Auth: ${AUTH_ENABLED ? 'activado' : 'desactivado (APP_USER/APP_PASSWORD no definidos)'}`);
+  console.log(`Contraseña: ${AUTH_ENABLED ? 'activada' : 'desactivada (APP_USER/APP_PASSWORD no definidos)'}`);
   console.log(`MuscleWiki API: ${MUSCLEWIKI_API_KEY ? 'activada' : 'desactivada'}`);
   console.log(`Hábitos (Notion): ${!habits ? 'desactivados (falta NOTION_TOKEN)' : HABITS_ALLOWED ? 'activados' : 'bloqueados (faltan APP_USER y APP_PASSWORD)'}`);
   // Deja listo lo que tarda (encontrar la base y leer la lista) antes de la primera visita.
