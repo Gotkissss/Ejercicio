@@ -1,5 +1,6 @@
 import type { AppData, Settings } from './types';
 import { localDate } from './units';
+import { isVice } from './vices';
 
 /**
  * Almacenamiento local en el dispositivo: IndexedDB (con respaldo en
@@ -23,7 +24,7 @@ export function defaultSettings(): Settings {
 }
 
 export function defaultData(): AppData {
-  return { version: 1, settings: defaultSettings(), workouts: [], swims: [], activeGym: null, activeSwim: null };
+  return { version: 1, settings: defaultSettings(), vices: [], workouts: [], swims: [], activeGym: null, activeSwim: null };
 }
 
 let dbPromise: Promise<IDBDatabase> | null = null;
@@ -84,6 +85,7 @@ export function normalize(raw: Partial<AppData> | undefined): AppData {
   return {
     version: 1,
     settings: { ...base.settings, ...(raw.settings ?? {}) },
+    vices: Array.isArray(raw.vices) ? raw.vices.filter(isVice) : [],
     workouts: Array.isArray(raw.workouts) ? raw.workouts : [],
     swims: Array.isArray(raw.swims) ? raw.swims : [],
     activeGym: raw.activeGym ?? null,

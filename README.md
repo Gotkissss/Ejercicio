@@ -42,7 +42,19 @@ Para activarla, define `NOTION_TOKEN` (el token de tu integración de Notion, co
 
 Para probar en local: copia `.env.example` a `.env`, rellena `NOTION_TOKEN` y `HABITS_OPEN=1`, ejecuta `node --env-file=.env server.js` y, en otra terminal, `npm run dev`.
 
-El código está en `server/habits.js` (Notion), `src/habitsStore.ts` (sincronización) y `src/screens/HabitsScreen.tsx`. Los íconos y colores, en `src/data/habitLooks.ts`.
+El código está en `server/habits.js` (Notion), `src/lib/marks.ts` (sincronización, compartida con el horario) y `src/screens/HabitsScreen.tsx`. Los íconos y colores, en `src/data/habitLooks.ts`.
+
+## Horario (Notion)
+
+La sección **Horario** lee tu página "My Class Schedule": una columna por día (con el nombre del día como imagen) y una tarjeta por actividad, con su nombre y sus horas. Si la editas en Notion, la app se actualiza sola en un minuto o al abrirla.
+
+Lo que completas se guarda por fecha en la columna de texto **Horario** del Habit Tracker (`Gimnasio #13a049d2 · Piscina #97fee7e2`), y de ahí lo lee también el widget de la compu. No borres los códigos: identifican cada actividad. Si cambias el formato, cámbialo también en `src/schedule.js` del widget.
+
+Usa el mismo `NOTION_TOKEN`. `NOTION_SCHEDULE_PAGE` (opcional) fija el id de la página; si no, se busca una con "schedule" u "horario" en el título.
+
+## Vicios
+
+Los contadores de **Hábitos → Vicios** se guardan solo en el teléfono y van incluidos en **Ajustes → Exportar respaldo**.
 
 ## Tekras (panel de avance)
 

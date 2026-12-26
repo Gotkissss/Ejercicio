@@ -1,24 +1,12 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { BellRing, Check, CloudOff, Link2Off } from 'lucide-react';
+import { notionColor } from '../data/notionColors';
 import { useNow } from '../hooks/useNow';
 import { clearNotifications, pushSupport, testPush, type PushPrefs } from '../lib/push';
 import { dayLabel, formatWorked, groupTasks, unseen, workedToday, type WorkTask } from '../lib/tekras';
 import { linkTekras, markSeen, setPush, setShift, setTaskDone, syncTekras, unlinkTekras, useTekras } from '../tekrasStore';
 import { Callout, Ring, SwitchRow } from '../components/ui';
 
-/** Colores de etiqueta de Notion, en la paleta de la app. */
-const TAGS: Record<string, string> = {
-  gray: '#cfcfd4',
-  default: '#cfcfd4',
-  brown: '#d9b99b',
-  orange: '#ffb27a',
-  yellow: '#ffd35c',
-  green: '#aef4dd',
-  blue: '#8cc8ff',
-  purple: '#c8acf0',
-  pink: '#efb1e7',
-  red: '#ff9a8f',
-};
 const FEW = 4;
 
 export function TekrasScreen() {
@@ -107,7 +95,7 @@ function TaskCard({ task, today, fresh }: { task: WorkTask; today: string; fresh
         <p className="task-meta">
           {task.boss && <span className="tag tag-boss">{fresh ? 'Nueva de tu jefe' : 'De tu jefe'}</span>}
           {task.tags.map((t) => (
-            <span key={t.name} className="task-tag" style={{ color: TAGS[t.color] ?? TAGS.default }}>
+            <span key={t.name} className="task-tag" style={{ color: notionColor(t.color) }}>
               {t.name}
             </span>
           ))}

@@ -7,6 +7,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Readable } from 'node:stream';
 import { createHabits } from './server/habits.js';
+import { createNotion } from './server/notion.js';
+import { createSchedule } from './server/schedule.js';
 import { createSession, loginPage } from './server/session.js';
 import { createTekras } from './server/tekras.js';
 
@@ -23,7 +25,9 @@ const NOTION_TOKEN = process.env.NOTION_TOKEN || '';
 // nadie con el enlace pueda tocarlos. HABITS_OPEN=1 es solo para probar en local.
 const HABITS_ALLOWED = AUTH_ENABLED || process.env.HABITS_OPEN === '1';
 const tekras = createTekras({ panelUrl: (process.env.PANEL_URL || 'https://avances.tekras.net').replace(/\/+$/, ''), notionToken: NOTION_TOKEN });
-const habits = NOTION_TOKEN ? createHabits({ token: NOTION_TOKEN, databaseId: process.env.NOTION_HABITS_DB }) : null;
+const notion = NOTION_TOKEN ? createNotion({ token: NOTION_TOKEN }) : null;
+const habits = notion && createHabits(notion, process.env.NOTION_HABITS_DB);
+const schedule = notion && createSchedule(notion, habits, process.env.NOTION_SCHEDULE_PAGE);
 
 const app = express();
 app.disable('x-powered-by');
@@ -63,7 +67,7 @@ app.get('/api/config', (_req, res) => {
 });
 
 // Hábitos (Notion). GET devuelve los hábitos y los días; PUT marca o desmarca uno.
-app.use('/api/habits', express.json({ limit: '4kb' }), (_req, res, next) => {
+app.use(['/api/habits', '/api/schedule'], express.json({ limit: '4kb' }), (_req, res, next) => {
   res.set('Cache-Control', 'no-store');
   if (!habits) return res.status(503).json({ code: 'no-token', error: 'Falta NOTION_TOKEN en el servidor.' });
   if (!HABITS_ALLOWED) return res.status(503).json({ code: 'no-password', error: 'Faltan APP_USER y APP_PASSWORD en el servidor.' });
@@ -83,6 +87,17 @@ app.put(
   answer(async (req) => {
     const { date, id, done } = req.body ?? {};
     await habits.set(date, id, done);
+    return { ok: true };
+  }),
+);
+
+// Horario (Notion). Lo completado se comparte con el widget de la compu.
+app.get('/api/schedule', answer((req) => schedule.read(req.query.from, req.query.to)));
+app.put(
+  '/api/schedule',
+  answer(async (req) => {
+    const { date, id, done } = req.body ?? {};
+    await schedule.set(date, id, done);
     return { ok: true };
   }),
 );
@@ -200,5 +215,11 @@ app.listen(PORT, '0.0.0.0', () => {
   console.log(`Hábitos (Notion): ${!habits ? 'desactivados (falta NOTION_TOKEN)' : HABITS_ALLOWED ? 'activados' : 'bloqueados (faltan APP_USER y APP_PASSWORD)'}`);
   // Deja listo lo que tarda (encontrar la base y leer la lista) antes de la primera visita.
   const today = new Date().toISOString().slice(0, 10);
-  if (HABITS_ALLOWED) habits?.read(today, today).catch((err) => console.error('[habits]', err.message));
+  if (HABITS_ALLOWED && habits) {
+    habits
+      .read(today, today)
+      .catch((err) => console.error('[habits]', err.message))
+      .then(() => schedule.read(today, today))
+      .catch((err) => console.error('[schedule]', err.message));
+  }
 });

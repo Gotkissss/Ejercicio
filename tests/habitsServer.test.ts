@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 // @ts-expect-error módulo JS del servidor, sin tipos
 import { createHabits, isDate, parseItem } from '../server/habits.js';
+// @ts-expect-error módulo JS del servidor, sin tipos
+import { createNotion } from '../server/notion.js';
 
 const text = (s: string) => [{ plain_text: s }];
 type Row = { id: string; date: string; marks: Record<string, boolean>; month?: string; trashed?: boolean };
@@ -85,7 +87,7 @@ let notion: ReturnType<typeof fakeNotion>;
 let habits: { read: (a: string, b: string) => Promise<{ habits: { id: string; name: string; emoji: string; goal: number }[]; days: Record<string, string[]> }>; set: (d: unknown, id: unknown, done: unknown) => Promise<void> };
 beforeEach(() => {
   notion = fakeNotion();
-  habits = createHabits({ token: 't', databaseId: 'db', fetchImpl: notion.fetchImpl, wait: async () => {} });
+  habits = createHabits(createNotion({ token: 't', fetchImpl: notion.fetchImpl, wait: async () => {} }), 'db');
 });
 
 describe('leer hábitos', () => {

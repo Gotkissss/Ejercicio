@@ -1,20 +1,12 @@
 // Puente entre la app y el Habit Tracker de Notion. El token vive solo en el
 // servidor. Notion es la fuente de verdad: los hábitos son las casillas de la
 // base de datos, y su ícono, descripción y orden salen de la lista de la página.
-const API = 'https://api.notion.com/v1';
-const VERSION = '2022-06-28';
+import { NotionError as HabitsError, plain } from './notion.js';
+
 const LIST_TTL = 5 * 60_000;
 const DB_TTL = 30_000;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-export class HabitsError extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
-}
-
-const plain = (rich = []) => rich.map((r) => r.plain_text).join('').trim();
 /** "🌙 Dormir bien" y "Dormir bien " son el mismo hábito. */
 const key = (s) =>
   s
@@ -40,47 +32,11 @@ export function isDate(s) {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
 
-export function createHabits({ token, databaseId = '', fetchImpl = fetch, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+export function createHabits({ notion, all }, databaseId = '') {
   let db = null; // { at, value }
   let list = null; // { at, value }
   const rowIds = new Map(); // fecha → id de su fila
   const queues = new Map(); // fecha → último guardado, para no crear dos filas del mismo día
-
-  async function notion(method, path, body, attempt = 0) {
-    let res;
-    try {
-      res = await fetchImpl(API + path, {
-        method,
-        headers: { Authorization: `Bearer ${token}`, 'Notion-Version': VERSION, 'Content-Type': 'application/json' },
-        body: body && JSON.stringify(body),
-        signal: AbortSignal.timeout(12_000),
-      });
-    } catch {
-      throw new HabitsError(502, 'No se pudo conectar con Notion.');
-    }
-    if (res.status === 429 && attempt < 3) {
-      await wait((Number(res.headers.get('retry-after')) || 1) * 1000);
-      return notion(method, path, body, attempt + 1);
-    }
-    const data = await res.json().catch(() => ({}));
-    if (res.ok) return data;
-    if (res.status === 401) throw new HabitsError(502, 'Notion rechazó el token. Revisa NOTION_TOKEN.');
-    if (res.status === 403 || res.status === 404) throw new HabitsError(502, 'La conexión de Notion no tiene acceso al Habit Tracker.');
-    throw new HabitsError(res.status === 400 ? 409 : 502, data.message || `Notion respondió ${res.status}.`);
-  }
-
-  async function all(path, body) {
-    const out = [];
-    let cursor;
-    do {
-      const page = body
-        ? await notion('POST', path, { ...body, page_size: 100, ...(cursor && { start_cursor: cursor }) })
-        : await notion('GET', `${path}?page_size=100${cursor ? `&start_cursor=${cursor}` : ''}`);
-      out.push(...page.results);
-      cursor = page.has_more ? page.next_cursor : null;
-    } while (cursor);
-    return out;
-  }
 
   const boxes = (d) => Object.entries(d.properties).filter(([name, p]) => p.type === 'checkbox' && key(name) !== 'checkbox');
 
@@ -103,6 +59,7 @@ export function createHabits({ token, databaseId = '', fetchImpl = fetch, wait =
       id: raw.id,
       parent: raw.parent,
       date,
+      columns: new Set(Object.keys(raw.properties)),
       month: month && { name: month[0], databaseId: month[1].relation.database_id },
       habits: boxes(raw).map(([name, p]) => ({ id: p.id, property: name })),
     };
@@ -215,14 +172,47 @@ export function createHabits({ token, databaseId = '', fetchImpl = fetch, wait =
     await notion('PATCH', `/pages/${row.id}`, { properties: fresh });
   }
 
-  function set(date, id, done) {
-    if (!isDate(date) || typeof id !== 'string' || typeof done !== 'boolean') return Promise.reject(new HabitsError(400, 'Datos inválidos.'));
-    const run = (queues.get(date) ?? Promise.resolve()).catch(() => {}).then(() => save(date, id, done));
+  /** Un guardado a la vez por día. */
+  function enqueue(date, job) {
+    const run = (queues.get(date) ?? Promise.resolve()).catch(() => {}).then(job);
     queues.set(date, run);
     const clean = () => queues.get(date) === run && queues.delete(date);
     run.then(clean, clean);
     return run;
   }
 
-  return { read, set };
+  function set(date, id, done) {
+    if (!isDate(date) || typeof id !== 'string' || typeof done !== 'boolean') return Promise.reject(new HabitsError(400, 'Datos inválidos.'));
+    return enqueue(date, () => save(date, id, done));
+  }
+
+  /** Lo que dice una columna de texto en cada día: fecha → texto. */
+  async function readText(column, from, to) {
+    const d = await database();
+    const out = {};
+    for (const row of await rowsBetween(d, from, to)) {
+      const date = dateOf(d, row);
+      if (date && !(date in out)) out[date] = plain(row.properties[column]?.rich_text);
+    }
+    return out;
+  }
+
+  /** Cambia el texto de un día a partir del que hay ahora en Notion; crea la columna o la fila si faltan. */
+  const editText = (column, date, edit) =>
+    enqueue(date, async () => {
+      let d = await database();
+      if (!d.columns.has(column)) d = await database(true);
+      if (!d.columns.has(column)) {
+        await notion('PATCH', `/databases/${d.id}`, { properties: { [column]: { rich_text: {} } } });
+        d = await database(true);
+      }
+      const row = (await rowsBetween(d, date, date))[0];
+      const text = edit(plain(row?.properties[column]?.rich_text));
+      const properties = { [column]: { rich_text: text ? [{ text: { content: text.slice(0, 2000) } }] : [] } };
+      if (!row) return createRow(d, date, properties);
+      rowIds.set(date, row.id);
+      await notion('PATCH', `/pages/${row.id}`, { properties });
+    });
+
+  return { read, set, readText, editText };
 }

@@ -1,23 +1,26 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BriefcaseBusiness, ChartNoAxesColumn, CircleCheckBig, Dumbbell, LayoutGrid, type LucideIcon } from 'lucide-react';
+import { BriefcaseBusiness, CalendarClock, ChartNoAxesColumn, CircleCheckBig, Dumbbell, LayoutGrid, type LucideIcon } from 'lucide-react';
 import { StoreProvider } from './store';
 import { TodayScreen } from './screens/TodayScreen';
 import { GymScreen } from './screens/GymScreen';
 import { SwimScreen } from './screens/SwimScreen';
 import { HabitsScreen } from './screens/HabitsScreen';
+import { ScheduleScreen } from './screens/ScheduleScreen';
 import { TekrasScreen } from './screens/TekrasScreen';
 import { ProgressScreen } from './screens/ProgressScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { unlockAudio } from './lib/feedback';
-import { flushHabits } from './habitsStore';
+import { habitMarks } from './habitsStore';
+import { scheduleMarks } from './scheduleStore';
 import { syncTekras, useTekras, useTekrasSync } from './tekrasStore';
 import { unseen } from './lib/tekras';
 
-type Tab = 'today' | 'habits' | 'tekras' | 'progress' | 'settings';
+type Tab = 'today' | 'schedule' | 'habits' | 'tekras' | 'progress' | 'settings';
 type Mode = { kind: 'gym' | 'swim'; sessionId: string; start: boolean } | null;
 
 const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: 'today', label: 'Entrenamiento', icon: Dumbbell },
+  { id: 'schedule', label: 'Horario', icon: CalendarClock },
   { id: 'habits', label: 'Hábitos', icon: CircleCheckBig },
   { id: 'tekras', label: 'Tekras', icon: BriefcaseBusiness },
   { id: 'progress', label: 'Progreso', icon: ChartNoAxesColumn },
@@ -35,7 +38,10 @@ function Shell() {
   const [tab, setTab] = useState<Tab>(firstTab);
   const [mode, setMode] = useState<Mode>(null);
 
-  useEffect(flushHabits, []);
+  useEffect(() => {
+    habitMarks.flushPending();
+    scheduleMarks.flushPending();
+  }, []);
   useTekrasSync();
   const work = useTekras();
   const news = tab !== 'tekras' && unseen(work.tasks, work.seenAt).length > 0;
@@ -83,6 +89,7 @@ function Shell() {
         {tab === 'today' && (
           <TodayScreen onGym={(sessionId, start) => open({ kind: 'gym', sessionId, start })} onSwim={(sessionId, start) => open({ kind: 'swim', sessionId, start })} />
         )}
+        {tab === 'schedule' && <ScheduleScreen />}
         {tab === 'habits' && <HabitsScreen />}
         {tab === 'tekras' && <TekrasScreen />}
         {tab === 'progress' && <ProgressScreen />}

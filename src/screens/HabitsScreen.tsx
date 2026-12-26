@@ -1,23 +1,30 @@
 import { useState, type CSSProperties } from 'react';
-import { Check, ChevronLeft, ChevronRight, CloudOff, CloudUpload } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { HABIT_ICONS, habitColor } from '../data/habitLooks';
 import { addDays, countDay, countIn, isoWeek, mondayOf, weekLabel, weekOf, type Habit, type HabitDays } from '../lib/habits';
 import { localDate } from '../lib/units';
-import { syncHabits, toggleHabit, useHabits, useHabitsSync } from '../habitsStore';
+import { habitMarks } from '../habitsStore';
 import { useStore } from '../store';
-import { Callout, Ring } from '../components/ui';
+import { SyncNote } from '../components/SyncNote';
+import { Ring } from '../components/ui';
+import { Vices } from '../components/Vices';
 
 const DAY_NAMES = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const dayNumber = (iso: string) => Number(iso.slice(8));
 
-type View = 'week' | 'day';
+type View = 'day' | 'week' | 'vices';
+const VIEWS: [View, string][] = [
+  ['day', 'Hoy'],
+  ['week', 'Semana'],
+  ['vices', 'Vicios'],
+];
 
 export function HabitsScreen() {
   const today = localDate();
   const [view, setView] = useState<View>('day');
   const [monday, setMonday] = useState(() => mondayOf(today));
   const [date, setDate] = useState(today);
-  const { habits, days, status, message, waiting } = useHabits();
+  const { habits, days, status, message, waiting } = habitMarks.useMarks();
   const { data } = useStore();
 
   // Si la app se quedó abierta y cambió el día, "hoy" avanza con él.
@@ -28,26 +35,28 @@ export function HabitsScreen() {
     setMonday(mondayOf(today));
   }
 
-  useHabitsSync(view === 'day' ? mondayOf(date) : monday);
+  habitMarks.useSync(view === 'week' ? monday : mondayOf(date));
 
   const toggle = (iso: string, id: string) => {
     if (data.settings.vibration) navigator.vibrate?.(15);
-    toggleHabit(iso, id);
+    habitMarks.toggle(iso, id);
   };
 
   return (
     <div>
       <div className="seg" role="group" aria-label="Vista">
-        {(['day', 'week'] as const).map((v) => (
+        {VIEWS.map(([v, label]) => (
           <button key={v} className={view === v ? 'active' : ''} aria-pressed={view === v} onClick={() => setView(v)}>
-            {v === 'day' ? 'Hoy' : 'Semana'}
+            {label}
           </button>
         ))}
       </div>
 
-      <SyncNote {...{ status, message, waiting }} />
+      {view !== 'vices' && <SyncNote {...{ status, message, waiting }} onRetry={() => void habitMarks.sync()} />}
 
-      {habits.length === 0 ? (
+      {view === 'vices' ? (
+        <Vices />
+      ) : habits.length === 0 ? (
         status === 'loading' ? (
           <p className="habits-empty muted center">Leyendo tus hábitos de Notion…</p>
         ) : (
@@ -59,36 +68,6 @@ export function HabitsScreen() {
         <WeekView {...{ habits, days, monday, today, toggle }} onMonday={setMonday} />
       )}
     </div>
-  );
-}
-
-/** Aviso solo cuando hace falta: sin conexión, cambios por subir o algo por configurar. */
-function SyncNote({ status, message, waiting }: { status: string; message: string; waiting: number }) {
-  if (status === 'no-token' || status === 'no-password') {
-    return (
-      <div className="habits-note">
-        <Callout tone="warning">
-          {status === 'no-token' ? (
-            <>Falta conectar Notion: agrega la variable <strong>NOTION_TOKEN</strong> en Railway.</>
-          ) : (
-            <>Para proteger tu Notion, los hábitos necesitan contraseña: agrega <strong>APP_USER</strong> y <strong>APP_PASSWORD</strong> en Railway.</>
-          )}
-        </Callout>
-      </div>
-    );
-  }
-  if (status !== 'offline' && status !== 'error' && status !== 'login') return null;
-  const Icon = waiting ? CloudUpload : CloudOff;
-  const pending = waiting === 1 ? '1 cambio por subir' : `${waiting} cambios por subir`;
-  return (
-    <button className="habits-sync" onClick={() => (status === 'login' ? window.location.reload() : void syncHabits())} aria-live="polite">
-      <Icon size={18} aria-hidden />
-      <span className="grow">
-        {status === 'offline' ? 'Sin conexión' : message.replace(/\.$/, '')}
-        {waiting > 0 && `. ${pending}`}
-      </span>
-      <span className="habits-retry">{status === 'login' ? 'Entrar' : 'Reintentar'}</span>
-    </button>
   );
 }
 

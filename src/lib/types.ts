@@ -1,3 +1,4 @@
+import type { Vice } from './vices';
 export type WeightUnit = 'kg' | 'lb';
 
 export interface Settings {
@@ -93,6 +94,7 @@ export interface ActiveSwim {
 export interface AppData {
   version: 1;
   settings: Settings;
+  vices: Vice[];
   workouts: WorkoutLog[];
   swims: SwimLog[];
   activeGym: ActiveGym | null;
