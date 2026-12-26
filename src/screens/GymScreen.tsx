@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { DEFAULT_TEMPO, GYM_SESSIONS, RIR_REMINDER, type GymSession } from '../data/routine';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { DEFAULT_TEMPO, GYM_SESSIONS, GYM_WARMUP, RIR_REMINDER, WARMUP_SET_REST_SEC, type GymSession } from '../data/routine';
 import { newId, useStore } from '../store';
 import { useNow } from '../hooks/useNow';
 import { useWakeLock } from '../hooks/useWakeLock';
-import { buildGymPlan, describeStep, type GymStep, type SetStep } from '../lib/gymPlan';
+import { buildGymPlan, type GymStep, type SetStep } from '../lib/gymPlan';
 import { isDeloadWeek, lastExerciseSets, suggest, weekNumber, type Suggestion } from '../lib/progression';
 import {
   adjustCountdown,
@@ -21,8 +21,11 @@ import { displayNumber, formatWeight, localDate, parseNumber, toKg } from '../li
 import { cue, unlockAudio } from '../lib/feedback';
 import { findRecords, workoutVolumeKg, type PersonalRecord } from '../lib/stats';
 import { ExerciseVideos } from '../components/VideoButtons';
-import { Callout, ProgressRing, SwitchRow } from '../components/ui';
-import { Check, ChevronLeft, ChevronRight, CircleCheck, Equal, Minus, Pause, Play, Plus, SkipForward, Sparkles, Timer, TrendingUp, Trophy, X } from 'lucide-react';
+import { exerciseVideoLinks } from '../lib/videoProvider';
+import { Body, MuscleTag } from '../components/Body';
+import { HowTo, setsLabel } from '../components/ExerciseSheet';
+import { Callout, Clock, Ring, SwitchRow } from '../components/ui';
+import { Check, ChevronLeft, ChevronRight, Minus, Pause, Play, Plus, Timer, TrendingUp, Trophy, X, Zap } from 'lucide-react';
 import { WeekBanners } from '../components/Banners';
 
 interface Summary {
@@ -30,12 +33,40 @@ interface Summary {
   records: PersonalRecord[];
 }
 
-export function GymScreen({ sessionId, onExit }: { sessionId: string; onExit: () => void }) {
+/** `start`: arranca de inmediato con las opciones por defecto, sin pasar por Opciones. */
+export function GymScreen({ sessionId, start, onExit }: { sessionId: string; start: boolean; onExit: () => void }) {
   const { data, update, week } = useStore();
   const session = GYM_SESSIONS[sessionId];
   const active = data.activeGym?.sessionId === sessionId ? data.activeGym : null;
   const [summary, setSummary] = useState<Summary | null>(null);
   useWakeLock(true);
+
+  const begin = (opts: { deload: boolean; superset: boolean }) => {
+    unlockAudio();
+    update((d) => ({
+      ...d,
+      activeGym: {
+        sessionId,
+        startedAt: Date.now(),
+        date: localDate(),
+        deload: opts.deload,
+        superset: opts.superset,
+        stepIndex: 0,
+        logs: {},
+        drafts: {},
+        stepTimer: null,
+        rest: null,
+      },
+    }));
+  };
+  // Si hay otra sesión a medias no se arranca sola: se muestra Opciones con el aviso.
+  const [autoStart, setAutoStart] = useState(start && !data.activeGym);
+  useEffect(() => {
+    if (!autoStart) return;
+    setAutoStart(false);
+    begin({ deload: isDeloadWeek(week), superset: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (!session) {
     return (
@@ -51,30 +82,14 @@ export function GymScreen({ sessionId, onExit }: { sessionId: string; onExit: ()
   if (summary) return <SummaryView summary={summary} unit={data.settings.unit} session={session} onDone={onExit} />;
 
   if (!active) {
+    if (autoStart) return null;
     return (
       <Setup
         session={session}
         week={week}
         otherActive={data.activeGym && data.activeGym.sessionId !== sessionId ? GYM_SESSIONS[data.activeGym.sessionId]?.title : undefined}
         onCancel={onExit}
-        onStart={(opts) => {
-          unlockAudio();
-          update((d) => ({
-            ...d,
-            activeGym: {
-              sessionId,
-              startedAt: Date.now(),
-              date: localDate(),
-              deload: opts.deload,
-              superset: opts.superset,
-              stepIndex: 0,
-              logs: {},
-              drafts: {},
-              stepTimer: null,
-              rest: null,
-            },
-          }));
-        }}
+        onStart={begin}
       />
     );
   }
@@ -101,91 +116,69 @@ function Setup({
   const [superset, setSuperset] = useState(false);
   const totalSets = session.exercises.reduce((acc, e) => acc + (deload ? Math.ceil(e.sets / 2) : e.sets), 0);
   return (
-    <div className="page mode-page">
-      <div className="session-bar">
-        <button className="btn btn-ghost btn-icon" onClick={onCancel} aria-label="Volver">
-          <ChevronLeft size={22} />
+    <div className="page mode-page has-actionbar">
+      <div className="topbar">
+        <button className="btn-round" onClick={onCancel} aria-label="Volver">
+          <ChevronLeft size={24} />
         </button>
-        <div className="session-title">
-          <span className="small muted">Gimnasio · semana {week}</span>
+        <div className="topbar-mid">
+          <strong>Opciones</strong>
         </div>
-        <span style={{ width: 48 }} />
+        <span />
       </div>
-      <div className="stack" style={{ paddingTop: 16 }}>
-        <div className="page-title" style={{ paddingTop: 0 }}>
-          <span className="eyebrow">Preparar sesión</span>
+      <div className="stack" style={{ paddingTop: 14 }}>
+        <header className="center">
           <h1>{session.title}</h1>
-        </div>
-        <div className="kpis">
-          <div className="kpi">
-            <span className="kpi-label">Duración</span>
-            <span className="kpi-value">~{session.durationMin}</span>
-            <span className="kpi-sub">minutos</span>
-          </div>
-          <div className="kpi">
-            <span className="kpi-label">Ejercicios</span>
-            <span className="kpi-value">{session.exercises.length}</span>
-            <span className="kpi-sub">en orden</span>
-          </div>
-          <div className="kpi">
-            <span className="kpi-label">Series</span>
-            <span className="kpi-value">{totalSets}</span>
-            <span className="kpi-sub">de trabajo</span>
-          </div>
-        </div>
-        <WeekBanners week={week} />
+          <p className="muted">
+            Unos {session.durationMin} min, {totalSets} series de trabajo
+          </p>
+        </header>
         {otherActive && (
           <Callout tone="warning">
-            Tienes otra sesión en curso (<strong>{otherActive}</strong>). Si empiezas esta, se descartará.
+            Tienes otra sesión a medias (<strong>{otherActive}</strong>). Si empiezas esta, se descartará.
           </Callout>
         )}
-        <section className="card">
-          <h4 style={{ marginTop: 0 }}>Calentamiento · 7 min</h4>
-          <ul className="data-list">
-            <li>
-              <span className="label">
-                Caminadora
-                <span className="sub">5–5.5 km/h con 8–10 % de inclinación</span>
-              </span>
-              <span className="value">5 min</span>
-            </li>
-            <li>
-              <span className="label">
-                Movilidad
-                <span className="sub">10 círculos de brazos, 10 sentadillas sin peso, 10 rotaciones de cadera</span>
-              </span>
-              <span className="value">2 min</span>
-            </li>
-          </ul>
-          <h4>Ejercicios</h4>
-          <ol className="data-list numbered">
-            {session.exercises.map((e, i) => (
-              <li key={`${e.id}-${i}`}>
-                <span className="label">{e.nameEs}</span>
-                <span className="value">{deload ? Math.ceil(e.sets / 2) : e.sets} series</span>
-              </li>
-            ))}
-          </ol>
-        </section>
         <div className="group">
           <SwitchRow title="Semana de descarga" hint="Mismos ejercicios, la mitad de series." checked={deload} onChange={setDeload} />
           {session.supersets && (
             <SwitchRow
               title="Modo superserie"
-              hint={`${session.supersets.map(([a, b]) => `${session.exercises[a].nameEs} + ${session.exercises[b].nameEs}`).join(' · ')}. Ambos seguidos y ${session.supersetRestSec ?? 75} s de descanso tras el par.`}
+              hint={`Haces dos ejercicios seguidos y descansas ${session.supersetRestSec ?? 75} s: ${session.supersets.map(([a, b]) => `${session.exercises[a].nameEs} con ${session.exercises[b].nameEs.toLowerCase()}`).join('; ')}.`}
               checked={superset}
               onChange={setSuperset}
             />
           )}
         </div>
+        <WeekBanners week={week} />
+        <section className="card">
+          <h2>Calentamiento</h2>
+          <ul className="rows">
+            <li>
+              <span className="label">
+                {GYM_WARMUP.treadmill.title}
+                <span className="sub">{GYM_WARMUP.treadmill.detail}</span>
+              </span>
+              <span className="muted">{GYM_WARMUP.treadmill.durationSec / 60} min</span>
+            </li>
+            <li>
+              <span className="label">
+                {GYM_WARMUP.mobility.title}
+                <span className="sub">{GYM_WARMUP.mobility.items.join(', ')}</span>
+              </span>
+              <span className="muted">{GYM_WARMUP.mobility.durationSec / 60} min</span>
+            </li>
+          </ul>
+        </section>
+      </div>
+      <div className="actionbar">
         <button
-          className="btn btn-primary btn-block btn-xl"
+          className="btn btn-blue btn-big btn-block"
           onClick={() => {
             if (otherActive && !confirm(`¿Descartar la sesión en curso (${otherActive})?`)) return;
             onStart({ deload, superset });
           }}
         >
-          <Play size={20} /> Comenzar sesión
+          Empezar gimnasio
         </button>
       </div>
     </div>
@@ -212,6 +205,14 @@ function defaultDraft(
       const lw = last?.warmup.find((s) => s.setIndex === step.setIndex)?.weightKg;
       if (base != null) weight = displayNumber((base * (step.warmupPercent ?? 100)) / 100, unit);
       else if (lw != null) weight = displayNumber(lw, unit);
+      else {
+        // Sin historial: escala el calentamiento anterior de hoy (8 kg al 50 % → 12 kg al 75 %).
+        const ps = plan[i - 1];
+        const lg = active.logs[i - 1];
+        if (ps?.kind === 'set' && ps.exercise.id === e.id && ps.warmupPercent && lg?.weightKg != null) {
+          weight = displayNumber((lg.weightKg * (step.warmupPercent ?? 100)) / ps.warmupPercent, unit);
+        }
+      }
     } else {
       // Si ya hiciste una serie de trabajo de este ejercicio hoy, usa ese peso.
       let prevToday: SetLog | undefined;
@@ -419,19 +420,17 @@ function Workout({
   const totalSets = plan.filter((s) => s.kind === 'set').length;
 
   return (
-    <div className="page mode-page">
-      <div className="session-bar">
-        <button className="btn btn-ghost btn-icon" onClick={onExit} aria-label="Salir (la sesión queda guardada)">
-          <X size={22} />
+    <div className="page mode-page has-actionbar">
+      <div className="topbar">
+        <button className="btn-round" onClick={onExit} aria-label="Salir (la sesión queda guardada)">
+          <X size={24} />
         </button>
-        <div className="session-title">
-          <span className="small muted">{session.title}</span>
-          <span className="stopwatch" aria-label="Tiempo total">
-            <Timer size={16} /> {elapsed}
-          </span>
+        <div className="topbar-mid">
+          <strong aria-label="Tiempo total">{elapsed}</strong>
+          <span>{step.kind === 'set' ? `Ejercicio ${step.exerciseIndex + 1} de ${session.exercises.length}` : 'Calentamiento'}</span>
         </div>
         <button
-          className="btn btn-ghost btn-sm"
+          className="btn btn-quiet"
           onClick={() => {
             if (confirm('¿Terminar la sesión y guardar lo que hiciste?')) finishWorkout(active.logs);
           }}
@@ -439,17 +438,8 @@ function Workout({
           Terminar
         </button>
       </div>
-
-      <div className="progress-wrap">
-        <div className="progress-meta">
-          <span>Progreso de la sesión</span>
-          <span>
-            {doneCount}/{totalSets} series
-          </span>
-        </div>
-        <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={totalSets} aria-valuenow={doneCount}>
-          <div className="progress-fill" style={{ width: `${(doneCount / Math.max(1, totalSets)) * 100}%` }} />
-        </div>
+      <div className="line" role="progressbar" aria-label="Series hechas" aria-valuemin={0} aria-valuemax={totalSets} aria-valuenow={doneCount}>
+        <span style={{ width: `${(doneCount / Math.max(1, totalSets)) * 100}%` }} />
       </div>
 
       {step.kind === 'timer' ? (
@@ -496,13 +486,13 @@ function Workout({
         />
       )}
 
-      <div className="step-nav">
-        <button className="btn btn-ghost" disabled={stepIndex === 0} onClick={() => goTo(stepIndex - 1)}>
-          <ChevronLeft size={18} /> Anterior
+      <div className="between">
+        <button className="btn btn-quiet" disabled={stepIndex === 0} onClick={() => goTo(stepIndex - 1)}>
+          <ChevronLeft size={20} /> Anterior
         </button>
         {step.kind === 'set' && (
           <button
-            className="btn btn-ghost"
+            className="btn btn-quiet"
             onClick={() => {
               const pair = active.superset ? session.supersets?.find((p) => p.includes(step.exerciseIndex)) : undefined;
               const group = pair ?? [step.exerciseIndex];
@@ -512,7 +502,7 @@ function Workout({
               } else goTo(next);
             }}
           >
-            Saltar ejercicio <ChevronRight size={18} />
+            Saltar ejercicio <ChevronRight size={20} />
           </button>
         )}
       </div>
@@ -554,56 +544,62 @@ function TimerStepView({
   const rem = timer ? remainingMs(timer, now) : step.durationSec * 1000;
   const paused = timer?.endAt === null;
   return (
-    <section className="stack center" style={{ paddingTop: 12 }}>
-      <span className="pill pill-warning">Calentamiento</span>
-      <h1 className="exercise-name">{step.title}</h1>
-      <p className="lead">{step.detail}</p>
-      <ProgressRing value={timer ? progress(timer, now) : 0}>
-        <span className={`ring-time ${paused ? 'paused' : ''}`}>{formatClock(rem)}</span>
-        <span className="small muted">{!timer ? 'Listo para iniciar' : paused ? 'En pausa' : 'Restante'}</span>
-      </ProgressRing>
+    <section>
+      <header className="center">
+        <h1>{step.title}</h1>
+        <p className="muted">{step.detail}</p>
+      </header>
+      <div className="ring-stage ring-big">
+        <Ring value={timer ? 1 - progress(timer, now) : 1}>
+          <Clock ms={rem} paused={paused} />
+        </Ring>
+      </div>
       {step.items && (
-        <ul className="checklist">
+        <ul className="card rows" style={{ marginBottom: 16, paddingBlock: 6, position: 'relative', zIndex: 1 }}>
           {step.items.map((it) => (
             <li key={it}>
-              <Check size={18} /> {it}
+              <span className="label">{it}</span>
             </li>
           ))}
         </ul>
       )}
-      {!timer ? (
-        <button className="btn btn-primary btn-block btn-xl" onClick={onStart}>
-          <Play size={20} /> Iniciar {formatClock(step.durationSec * 1000)}
+      <div className="center">
+        <button className="btn btn-iris" onClick={onSkip}>
+          {timer ? 'Ya terminé' : 'Saltar'}
         </button>
-      ) : (
-        <button className="btn btn-block btn-xl" onClick={onToggle}>
-          {paused ? <Play size={20} /> : <Pause size={20} />} {paused ? 'Reanudar' : 'Pausa'}
-        </button>
-      )}
-      <button className="btn btn-ghost btn-block" onClick={onSkip}>
-        {timer ? 'Listo, siguiente' : 'Saltar'} <ChevronRight size={18} />
-      </button>
+      </div>
+      <div className="actionbar">
+        {!timer ? (
+          <button className="btn btn-blue btn-big btn-block" onClick={onStart}>
+            Iniciar
+          </button>
+        ) : (
+          <button className="btn btn-white btn-big btn-block" onClick={onToggle}>
+            {paused ? <Play size={22} fill="currentColor" /> : <Pause size={22} fill="currentColor" />} {paused ? 'Seguir' : 'Pausar'}
+          </button>
+        )}
+      </div>
     </section>
   );
 }
 
 // ---------------------------------------------------------------------------
 
+/** Número grande editable con botones − y + debajo. */
 function Stepper({
   label,
   value,
   onChange,
   step,
   inputMode,
-  target,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   step: number;
   inputMode: 'decimal' | 'numeric';
-  target?: string;
 }) {
+  const id = useId();
   const bump = (d: number) => {
     const n = parseNumber(value) ?? 0;
     const v = Math.max(0, Math.round((n + d) * 100) / 100);
@@ -611,24 +607,25 @@ function Stepper({
   };
   return (
     <div className="stepper">
-      <div className="stepper-head">
-        <span>{label}</span>
-        {target && <span className="target">{target}</span>}
-      </div>
-      <div className="stepper-row">
-        <button className="btn stepper-btn" onClick={() => bump(-step)} aria-label={`Menos ${label}`}>
-          <Minus size={22} />
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        className="stepper-input"
+        inputMode={inputMode}
+        autoComplete="off"
+        placeholder="0"
+        value={value}
+        // Con muchos dígitos (p. ej. 102.5) el número se achica para caber.
+        style={value.length > 3 ? { fontSize: value.length > 4 ? '2.5rem' : '3rem' } : undefined}
+        onChange={(e) => onChange(e.target.value)}
+        onFocus={(e) => e.target.select()}
+      />
+      <div className="stepper-btns">
+        <button className="btn-round" onClick={() => bump(-step)} aria-label={`Restar ${step} a ${label}`}>
+          <Minus size={26} />
         </button>
-        <input
-          className="stepper-input"
-          inputMode={inputMode}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          onFocus={(e) => e.target.select()}
-          aria-label={label}
-        />
-        <button className="btn stepper-btn" onClick={() => bump(step)} aria-label={`Más ${label}`}>
-          <Plus size={22} />
+        <button className="btn-round" onClick={() => bump(step)} aria-label={`Sumar ${step} a ${label}`}>
+          <Plus size={26} />
         </button>
       </div>
     </div>
@@ -673,181 +670,125 @@ function SetStepView({
   const timer = active.stepTimer;
   const pair = active.superset ? session.supersets?.find((p) => p.includes(step.exerciseIndex)) : undefined;
   const partner = pair ? session.exercises[pair[0] === step.exerciseIndex ? pair[1] : pair[0]] : undefined;
-  const repsText = e.timed ? `${step.targetSec} s` : e.reps ? (e.reps.min === e.reps.max ? `${e.reps.max}` : `${e.reps.min}–${e.reps.max}`) : '';
-  const sets = active.deload ? Math.ceil(e.sets / 2) : e.sets;
-  const suggTone = suggestion.kind === 'increase' || suggestion.kind === 'bodyweight-up' ? 'success' : 'info';
-  const SuggIcon = suggTone === 'success' ? TrendingUp : suggestion.kind === 'first' ? Sparkles : Equal;
-  const rowClass = showWeight ? 'trow' : 'trow cols-3';
+  const goingUp = suggestion.kind === 'increase' || suggestion.kind === 'bodyweight-up';
 
   return (
-    <section className="stack">
-      <div className="exercise-head">
-        <div className="step-label">
-          <span className="pill">
-            Ejercicio {step.exerciseIndex + 1}/{session.exercises.length}
-          </span>
-          {step.isWarmup ? (
-            <span className="pill pill-warning">
-              Calentamiento {step.setIndex + 1}/{step.totalOfKind} · {step.warmupPercent} %
-            </span>
-          ) : (
-            <span className="pill pill-primary">
-              Serie {step.setIndex + 1} de {step.totalOfKind}
-            </span>
-          )}
+    <section className="stack" style={{ gap: 18 }}>
+      <header className="now">
+        <Body muscles={e.muscles} />
+        <div className="grow">
+          <h1>{e.nameEs}</h1>
+          <p className="muted">{e.nameEn}</p>
+          <div className="tags">{step.isWarmup ? <span className="tag tag-warm">Calentamiento al {step.warmupPercent} %</span> : e.muscles.map((m) => <MuscleTag key={m} muscle={m} />)}</div>
         </div>
-        <h1 className="exercise-name">{e.nameEs}</h1>
-        <p className="exercise-en">{e.nameEn}</p>
+      </header>
+
+      <div className="tiles">
+        <div className="tile">
+          <strong>{step.isWarmup ? step.targetLabel : e.timed ? `${step.totalOfKind} × ${step.targetSec} s` : setsLabel(e, step.totalOfKind)}</strong>
+        </div>
+        <div className="tile tile-action grow">
+          <span className="row" style={{ gap: 8, paddingLeft: 4 }} title={e.restNote}>
+            <Timer size={20} aria-label="Descanso" /> <strong className="iris-text">{formatClock((step.isWarmup ? WARMUP_SET_REST_SEC : e.restSec) * 1000)}</strong>
+          </span>
+          <a className="tile-btn" href={exerciseVideoLinks(e.nameEn)[0].url} target="_blank" rel="noopener noreferrer" aria-label="Ver video en YouTube">
+            <Play size={22} fill="currentColor" />
+          </a>
+        </div>
       </div>
 
-      <div className="spec-grid">
-        <div className="spec">
-          <div className="spec-label">Series × reps</div>
-          <div className="spec-value">
-            {sets} × {repsText}
-            {e.perSide ? ' por lado' : ''}
-          </div>
+      {e.timed ? (
+        <div className="ring-stage ring-big" style={{ ['--size' as string]: 'min(58vw, 30vh, 240px)', paddingBlock: 52 }}>
+          <Ring value={timer ? 1 - progress(timer, now) : 1}>
+            <Clock ms={timer ? remainingMs(timer, now) : (step.targetSec ?? 0) * 1000} />
+          </Ring>
         </div>
-        <div className="spec">
-          <div className="spec-label">Descanso</div>
-          <div className="spec-value">
-            {formatClock(e.restSec * 1000)}
-            {e.restNote ? <span className="muted small"> · {e.restNote}</span> : null}
-          </div>
+      ) : (
+        <div className="steppers">
+          {showWeight && (
+            <Stepper
+              label={unit === 'kg' ? 'Peso en kg' : 'Peso en lb'}
+              value={draft.weight}
+              step={unit === 'kg' ? 1 : 2.5}
+              inputMode="decimal"
+              onChange={(v) => setDraft(stepIndex, { weight: v })}
+            />
+          )}
+          <Stepper label={e.perSide ? 'Reps por lado' : 'Reps'} value={draft.reps} step={1} inputMode="numeric" onChange={(v) => setDraft(stepIndex, { reps: v })} />
         </div>
-        <div className="spec wide">
-          <div className="spec-label">Tempo</div>
-          <div className="spec-value">{e.tempo ?? DEFAULT_TEMPO}</div>
-        </div>
-      </div>
+      )}
 
       {partner && (
         <Callout tone="info">
-          <strong>Superserie con {partner.nameEs}.</strong> Hazlos seguidos y descansa {session.supersetRestSec ?? 75} s después del par.
+          <strong>Superserie con {partner.nameEs.toLowerCase()}.</strong> Hazlos seguidos y descansa {session.supersetRestSec ?? 75} s después del par.
         </Callout>
       )}
 
-      <div className={`callout callout-${suggTone}`}>
-        <SuggIcon size={18} aria-hidden />
+      <div className={`callout ${goingUp ? 'callout-success' : ''}`}>
+        {goingUp ? <TrendingUp size={20} aria-hidden /> : <Zap size={20} aria-hidden />}
         <div>
-          <strong>Sugerencia.</strong> {suggestion.message}
-          <div className="small muted" style={{ marginTop: 4 }}>
-            {RIR_REMINDER}
-          </div>
+          {goingUp ? <strong>{suggestion.message}</strong> : suggestion.message} {suggestion.kind !== 'first' && RIR_REMINDER}
         </div>
       </div>
 
-      <div className="entry">
-        {e.timed ? (
-          timer ? (
-            <div className="stack center">
-              <ProgressRing value={progress(timer, now)}>
-                <span className="ring-time">{formatClock(remainingMs(timer, now))}</span>
-                <span className="small muted">Objetivo {step.targetSec} s</span>
-              </ProgressRing>
-              <button className="btn btn-primary btn-block btn-xl" onClick={onStopTimed}>
-                <Check size={20} /> Terminé
-              </button>
-            </div>
-          ) : (
-            <button className="btn btn-primary btn-block btn-xl" onClick={onStartTimed}>
-              <Play size={20} /> Iniciar {step.targetSec} s
-            </button>
-          )
-        ) : (
-          <>
-            <div className="steppers">
-              {showWeight && (
-                <Stepper
-                  label={`Peso (${unit})`}
-                  value={draft.weight}
-                  step={unit === 'kg' ? 1 : 2.5}
-                  inputMode="decimal"
-                  onChange={(v) => setDraft(stepIndex, { weight: v })}
-                />
-              )}
-              <Stepper
-                label={e.perSide ? 'Reps por lado' : 'Reps hechas'}
-                value={draft.reps}
-                step={1}
-                inputMode="numeric"
-                onChange={(v) => setDraft(stepIndex, { reps: v })}
-                target={step.isWarmup ? undefined : `Meta ${step.targetLabel.replace(' reps', '').replace(' por lado', '')}`}
-              />
-            </div>
-            <button className={`btn btn-block btn-xl ${step.isWarmup ? 'btn-warmup' : 'btn-primary'}`} onClick={onComplete}>
-              <Check size={22} strokeWidth={2.5} /> Terminé la serie
-            </button>
-          </>
-        )}
-      </div>
-
-      <div className="table" role="table" aria-label="Series del ejercicio">
-        <div className={`${rowClass} thead`} role="row">
-          <span>Serie</span>
-          {showWeight && <span>Peso ({unit})</span>}
-          <span>{e.timed ? 'Tiempo' : e.perSide ? 'Reps/lado' : 'Reps'}</span>
-          <span />
-        </div>
+      <div className="sets" role="list" aria-label="Series">
         {rows.map(({ s, i }) => {
           const d = getDraft(i);
           const log = active.logs[i];
           const isCurrent = i === stepIndex;
+          const editable = log && !isCurrent;
+          const name = s.isWarmup ? `calentamiento ${s.setIndex + 1}` : `serie ${s.setIndex + 1}`;
           return (
-            <div key={i} role="row" className={`${rowClass} ${s.isWarmup ? 'warmup' : ''} ${isCurrent ? 'current' : ''}`}>
-              <button className="set-tag" onClick={() => onGoTo(i)} title="Ir a esta serie">
-                {s.isWarmup ? `Calent. ${s.setIndex + 1}` : `Serie ${s.setIndex + 1}`}
-                <small>{s.isWarmup ? `${s.warmupPercent} % · no cuenta` : s.targetLabel}</small>
+            <div key={i} role="listitem" className={`set ${s.isWarmup ? 'warm' : ''} ${showWeight ? '' : 'no-weight'} ${isCurrent ? 'current' : ''} ${log ? 'done' : ''}`}>
+              <button className="set-num" onClick={() => onGoTo(i)} aria-label={`Ir a ${name}`} aria-current={isCurrent ? 'step' : undefined}>
+                {s.isWarmup ? `${s.warmupPercent}%` : s.setIndex + 1}
               </button>
-              {showWeight &&
-                (log && !isCurrent ? (
-                  <input className="cell-input" inputMode="decimal" value={d.weight} onChange={(ev) => setDraft(i, { weight: ev.target.value })} aria-label="Peso" />
-                ) : (
-                  <span className="cell-value">{d.weight || '—'}</span>
-                ))}
-              {e.timed ? (
-                <span className="cell-value">{log?.durationSec != null ? `${log.durationSec} s` : `${s.targetSec} s`}</span>
-              ) : log && !isCurrent ? (
-                <input className="cell-input" inputMode="numeric" value={d.reps} onChange={(ev) => setDraft(i, { reps: ev.target.value })} aria-label="Reps" />
-              ) : (
-                <span className="cell-value">{d.reps || '—'}</span>
+              {showWeight && (
+                <span>
+                  {editable ? <input inputMode="decimal" value={d.weight} onChange={(ev) => setDraft(i, { weight: ev.target.value })} aria-label={`Peso, ${name}`} /> : `${d.weight || '–'} `}
+                  {unit}
+                </span>
               )}
-              <span className="cell-status" aria-label={log ? 'Hecha' : isCurrent ? 'Actual' : 'Pendiente'}>
-                {log ? (
-                  <span className="done">
-                    <Check size={14} strokeWidth={3} />
-                  </span>
-                ) : isCurrent ? (
-                  <span className="now" />
-                ) : null}
+              <span>
+                {e.timed ? (
+                  `${log?.durationSec ?? s.targetSec} s`
+                ) : (
+                  <>
+                    {editable ? <input inputMode="numeric" value={d.reps} onChange={(ev) => setDraft(i, { reps: ev.target.value })} aria-label={`Reps, ${name}`} /> : `${d.reps || '–'} `}
+                    reps
+                  </>
+                )}
               </span>
+              {log && <Check size={22} strokeWidth={3} aria-label="Hecha" />}
             </div>
           );
         })}
       </div>
 
+      <div className="card">
+        <h2>Tempo</h2>
+        <p className="soft">{e.tempo ?? DEFAULT_TEMPO}</p>
+        {e.restNote && <p className="muted small">El descanso empieza {e.restNote}.</p>}
+      </div>
+      <div className="card">
+        <HowTo e={e} />
+      </div>
       <ExerciseVideos nameEn={e.nameEn} />
 
-      <details className="card" open>
-        <summary>
-          Cómo se hace <ChevronRight size={18} className="chev" />
-        </summary>
-        <ol className="steps">
-          {e.instructions.map((t) => (
-            <li key={t}>{t}</li>
-          ))}
-        </ol>
-      </details>
-      <details className="card">
-        <summary>
-          Errores comunes <ChevronRight size={18} className="chev" />
-        </summary>
-        <ul className="steps">
-          {e.commonMistakes.map((t) => (
-            <li key={t}>{t}</li>
-          ))}
-        </ul>
-      </details>
+      <div className="actionbar">
+        {e.timed && !timer ? (
+          <button className="btn btn-blue btn-big btn-block" onClick={onStartTimed}>
+            Iniciar {step.targetSec} s
+          </button>
+        ) : (
+          <button className={`btn btn-big btn-block log-btn ${step.isWarmup ? 'btn-white' : 'btn-blue'}`} onClick={e.timed ? onStopTimed : onComplete}>
+            <span className="count" aria-label={`Serie ${step.setIndex + 1} de ${step.totalOfKind}`}>
+              {step.setIndex + 1}/{step.totalOfKind}
+            </span>
+            <span className="text">Terminé la serie</span>
+          </button>
+        )}
+      </div>
     </section>
   );
 }
@@ -873,41 +814,42 @@ function RestOverlay({
 }) {
   const rem = remainingMs(rest.countdown, now);
   const warn = rem <= 10_000;
-  const nextLoad =
+  const load =
     next?.kind === 'set' && !next.exercise.timed
-      ? [next.exercise.bodyweight || !nextDraft.weight ? null : `${nextDraft.weight} ${unit}`, nextDraft.reps ? `${nextDraft.reps} reps` : null]
-          .filter(Boolean)
-          .join(' × ')
+      ? [next.exercise.bodyweight || !nextDraft.weight ? null : `${nextDraft.weight} ${unit}`, nextDraft.reps ? `${nextDraft.reps} reps` : null].filter(Boolean).join(' × ')
       : '';
   return (
-    <div className="rest-overlay" role="dialog" aria-label={rest.label}>
-      <div className="rest-inner">
-        <span className={`pill ${warn ? 'pill-warning' : 'pill-primary'}`} style={{ alignSelf: 'center' }}>
-          {rest.label}
-        </span>
-        <ProgressRing value={progress(rest.countdown, now)} warn={warn}>
-          <span className="ring-time" aria-live="polite">
-            {formatClock(rem)}
-          </span>
-          <span className="small muted">{warn ? 'Prepárate' : 'Restante'}</span>
-        </ProgressRing>
-        <div className="row">
-          <button className="btn btn-xl grow" onClick={() => onAdjust(-15_000)}>
-            <Minus size={20} /> 15 s
-          </button>
-          <button className="btn btn-xl grow" onClick={() => onAdjust(15_000)}>
-            <Plus size={20} /> 15 s
-          </button>
+    <div className="full" role="dialog" aria-modal="true" aria-label={rest.label}>
+      <div className="full-in">
+        <div className="full-main ring-big" style={{ gap: 64 }}>
+          <h1>{warn ? 'Prepárate' : rest.label === 'Transición' ? 'Cambio de ejercicio' : 'Descanso'}</h1>
+          <Ring value={1 - progress(rest.countdown, now)} tone={warn ? 'warn' : 'iris'}>
+            <Clock ms={rem} />
+          </Ring>
+          <div className="row center-row">
+            <button className="btn" onClick={() => onAdjust(-15_000)}>
+              −15 s
+            </button>
+            <button className="btn" onClick={() => onAdjust(15_000)}>
+              +15 s
+            </button>
+          </div>
         </div>
-        <button className="btn btn-primary btn-block btn-xl" onClick={onSkip}>
-          Saltar descanso <SkipForward size={20} />
+        {next?.kind === 'set' && (
+          <div className="ex-card">
+            <Body muscles={next.exercise.muscles} />
+            <div className="grow">
+              <p className="muted small">
+                Sigue {next.isWarmup ? 'el calentamiento' : 'la serie'} {next.setIndex + 1} de {next.totalOfKind}
+              </p>
+              <h3 style={{ marginBottom: 2 }}>{next.exercise.nameEs}</h3>
+              <strong className="iris-text">{load || next.targetLabel}</strong>
+            </div>
+          </div>
+        )}
+        <button className="btn btn-blue btn-big btn-block" onClick={onSkip}>
+          Saltar descanso
         </button>
-        <div className="next-preview">
-          <span className="eyebrow">{rest.label === 'Transición' ? 'Prepara el siguiente ejercicio' : 'Siguiente'}</span>
-          <span className="next-title">{describeStep(next)}</span>
-          {nextLoad && <span className="next-load">{nextLoad}</span>}
-        </div>
-        <p className="small muted">{RIR_REMINDER}</p>
       </div>
     </div>
   );
@@ -917,76 +859,69 @@ function RestOverlay({
 
 function SummaryView({ summary, unit, session, onDone }: { summary: Summary; unit: WeightUnit; session: GymSession; onDone: () => void }) {
   const w = summary.workout;
-  const volume = workoutVolumeKg(w);
   const work = w.sets.filter((s) => !s.isWarmup);
   const byExercise = session.exercises
     .filter((e, i, arr) => arr.findIndex((x) => x.id === e.id) === i)
     .map((e) => ({ e, sets: work.filter((s) => s.exerciseId === e.id) }))
     .filter((x) => x.sets.length);
   return (
-    <div className="page mode-page">
-      <div className="stack" style={{ paddingTop: 24 }}>
-        <div className="stack-sm center">
-          <span className="icon-tile" style={{ width: 56, height: 56, borderRadius: 16, background: 'var(--success-soft)', color: 'var(--success)' }}>
-            <CircleCheck size={30} />
-          </span>
-          <span className="eyebrow">Sesión completada</span>
-          <h1>{session.title}</h1>
-        </div>
-        <div className="kpis two">
-          <div className="kpi">
-            <span className="kpi-label">Duración</span>
-            <span className="kpi-value">{formatElapsed(w.endedAt - w.startedAt)}</span>
+    <div className="page has-actionbar">
+      <div className="ring-stage">
+        <Ring>
+          <Check size={52} strokeWidth={2.5} aria-hidden />
+        </Ring>
+      </div>
+      <div className="stack">
+        <header className="center">
+          <h1>Sesión guardada</h1>
+          <p className="muted">{session.title}</p>
+        </header>
+        <dl className="facts">
+          <div>
+            <dt>Duración</dt>
+            <dd>{formatElapsed(w.endedAt - w.startedAt)}</dd>
           </div>
-          <div className="kpi">
-            <span className="kpi-label">Volumen total</span>
-            <span className="kpi-value">{formatWeight(volume, unit)}</span>
+          <div>
+            <dt>Volumen</dt>
+            <dd>{formatWeight(workoutVolumeKg(w), unit)}</dd>
           </div>
-          <div className="kpi">
-            <span className="kpi-label">Series de trabajo</span>
-            <span className="kpi-value">{work.length}</span>
+          <div>
+            <dt>Series</dt>
+            <dd>{work.length}</dd>
           </div>
-          <div className="kpi">
-            <span className="kpi-label">Récords</span>
-            <span className="kpi-value">{summary.records.length}</span>
-          </div>
-        </div>
+        </dl>
         {summary.records.length > 0 && (
           <section className="card">
-            <div className="card-header" style={{ marginBottom: 8 }}>
-              <span className="icon-tile" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }} aria-hidden>
-                <Trophy size={20} />
-              </span>
-              <div className="grow">
-                <div className="card-title">Récords personales</div>
-              </div>
-            </div>
-            <ul className="data-list">
+            <h2>{summary.records.length === 1 ? 'Rompiste un récord' : `Rompiste ${summary.records.length} récords`}</h2>
+            <ul className="rows">
               {summary.records.map((r) => (
                 <li key={r.exerciseId + r.text}>
-                  <span className="label">{r.nameEs}</span>
-                  <span className="value">{r.text}</span>
+                  <span className="label">
+                    {r.nameEs}
+                    <span className="sub">{r.text}</span>
+                  </span>
+                  <Trophy size={22} color="#ffd35c" aria-hidden />
                 </li>
               ))}
             </ul>
           </section>
         )}
-        <section className="card">
-          <h4 style={{ marginTop: 0 }}>Detalle por ejercicio</h4>
-          <ul className="data-list">
-            {byExercise.map(({ e, sets }) => (
-              <li key={e.id}>
-                <span className="label">{e.nameEs}</span>
-                <span className="value">
-                  {sets
-                    .map((s) => (s.durationSec != null ? `${s.durationSec} s` : `${s.weightKg != null ? formatWeight(s.weightKg, unit) + ' × ' : ''}${s.reps ?? '—'}`))
-                    .join(' · ')}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-        <button className="btn btn-primary btn-block btn-xl" onClick={onDone}>
+        <ul className="cards">
+          {byExercise.map(({ e, sets }) => (
+            <li key={e.id} className="ex-card">
+              <Body muscles={e.muscles} />
+              <div className="grow">
+                <h3 style={{ marginBottom: 2 }}>{e.nameEs}</h3>
+                <p className="muted small">
+                  {sets.map((s) => (s.durationSec != null ? `${s.durationSec} s` : `${s.weightKg != null ? formatWeight(s.weightKg, unit) + ' × ' : ''}${s.reps ?? '–'}`)).join(', ')}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="actionbar">
+        <button className="btn btn-blue btn-big btn-block" onClick={onDone}>
           Listo
         </button>
       </div>

@@ -155,13 +155,3 @@ export function buildGymPlan(session: GymSession, opts: PlanOptions): GymStep[] 
   }
   return steps;
 }
-
-/** Texto corto de un paso, para la vista previa "Siguiente". */
-export function describeStep(step: GymStep | undefined): string {
-  if (!step) return 'Fin de la sesión';
-  if (step.kind === 'timer') return `${step.title} · ${Math.round(step.durationSec / 60)} min`;
-  const kind = step.isWarmup
-    ? `Calentamiento ${step.setIndex + 1}/${step.totalOfKind}`
-    : `Serie ${step.setIndex + 1}/${step.totalOfKind}`;
-  return `${step.exercise.nameEs} · ${kind} · ${step.targetLabel}`;
-}

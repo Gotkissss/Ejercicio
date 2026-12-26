@@ -3,9 +3,14 @@
 import { deflateSync } from 'node:zlib';
 import { writeFileSync, mkdirSync } from 'node:fs';
 
-const BG = [37, 99, 235];
-const LIME = [255, 255, 255];
-const CYAN = [165, 243, 252];
+const BG = [0, 0, 0];
+// Iridiscente: menta, azul, violeta, rosa (los mismos colores que el aro de la app)
+const IRIS = [[134, 230, 196], [140, 200, 255], [183, 156, 255], [249, 181, 226]];
+const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+const iris = (k) => {
+  const p = Math.min(0.9999, Math.max(0, k)) * 3;
+  return mix(IRIS[Math.floor(p)], IRIS[Math.floor(p) + 1], p % 1);
+};
 
 const crcTable = Array.from({ length: 256 }, (_, n) => {
   let c = n;
@@ -56,20 +61,20 @@ function shade(px, py, { roundedBg, scale }) {
   if (!inBg) return [0, 0, 0, 0];
   const x = (px - 0.5) / scale + 0.5;
   const y = (py - 0.5) / scale + 0.5;
+  // Aro de luz con halo
+  const d = Math.hypot(x - 0.5, y - 0.5);
+  const color = iris((x + y - 0.4) / 1.2);
+  if (Math.abs(d - 0.33) < 0.021) return [...color, 255];
   // Mancuerna
   const dumbbell =
-    inRoundRect(x, y, 0.28, 0.395, 0.72, 0.445, 0.01) ||
-    inRoundRect(x, y, 0.22, 0.27, 0.30, 0.57, 0.03) ||
-    inRoundRect(x, y, 0.70, 0.27, 0.78, 0.57, 0.03) ||
-    inRoundRect(x, y, 0.145, 0.32, 0.215, 0.52, 0.025) ||
-    inRoundRect(x, y, 0.785, 0.32, 0.855, 0.52, 0.025);
-  if (dumbbell) return [...LIME, 255];
-  // Ola
-  if (x >= 0.15 && x <= 0.85) {
-    const wy = 0.72 + 0.035 * Math.sin((2 * Math.PI * (x - 0.15)) / 0.233);
-    if (Math.abs(y - wy) < 0.022) return [...CYAN, 255];
-  }
-  return [...BG, 255];
+    inRoundRect(x, y, 0.40, 0.478, 0.60, 0.522, 0.01) ||
+    inRoundRect(x, y, 0.355, 0.405, 0.405, 0.595, 0.02) ||
+    inRoundRect(x, y, 0.595, 0.405, 0.645, 0.595, 0.02) ||
+    inRoundRect(x, y, 0.31, 0.44, 0.347, 0.56, 0.015) ||
+    inRoundRect(x, y, 0.653, 0.44, 0.69, 0.56, 0.015);
+  if (dumbbell) return [255, 255, 255, 255];
+  const halo = 0.34 * Math.exp(-(((d - 0.33) / 0.05) ** 2));
+  return [...mix(BG, color, halo), 255];
 }
 
 function render(size, opts) {

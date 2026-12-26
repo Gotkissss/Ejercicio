@@ -8,7 +8,7 @@ export function WeekBanners({ week }: { week: number }) {
       {isAdaptationWeek(week) && (
         <Callout tone="warning">
           <strong>
-            Fase de adaptación · semana {week} de {PROGRESSION.adaptationWeeks}.
+            Fase de adaptación, semana {week} de {PROGRESSION.adaptationWeeks}.
           </strong>{' '}
           Usa pesos cómodos y enfócate en la técnica.
         </Callout>

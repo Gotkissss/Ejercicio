@@ -1,274 +1,241 @@
 import { useState } from 'react';
-import { CircleCheck, Clock, Coffee, Dumbbell, ListOrdered, Play, RotateCcw, Waves } from 'lucide-react';
-import { GYM_SESSIONS, RIR_REMINDER, SWIM_SESSIONS, WEEK, dayPlan, type Exercise } from '../data/routine';
+import { Check, ChevronRight, Clock3, Dumbbell, Layers, SlidersHorizontal, Waves } from 'lucide-react';
+import { GYM_SESSIONS, PROGRESSION, SWIM_SESSIONS, WEEK, dayPlan, type Exercise } from '../data/routine';
+import type { Muscle } from '../data/muscles';
 import { useStore } from '../store';
 import { localDate } from '../lib/units';
-import { expandSwim, totalSwimSec, applyBelt } from '../lib/swim';
-import { WeekBanners } from '../components/Banners';
-import { Callout } from '../components/ui';
+import { isAdaptationWeek, isDeloadWeek } from '../lib/progression';
+import { applyBelt, blockMinutes, expandSwim, totalSwimSec } from '../lib/swim';
+import { Body, MuscleTag } from '../components/Body';
+import { ExerciseSheet, setsLabel } from '../components/ExerciseSheet';
+import { SwimVideos } from '../components/VideoButtons';
+import { Ring } from '../components/ui';
 
-const SHORT: Record<number, string> = { 0: 'Dom', 1: 'Lun', 2: 'Mar', 3: 'Mié', 4: 'Jue', 5: 'Vie', 6: 'Sáb' };
+const LETTER: Record<number, string> = { 0: 'Dom', 1: 'Lun', 2: 'Mar', 3: 'Mié', 4: 'Jue', 5: 'Vie', 6: 'Sáb' };
 
-function setsLabel(e: Exercise): string {
-  if (e.timed) return `${e.sets} × ${e.timed.startSec}–${e.timed.maxSec} s`;
-  const r = e.reps!;
-  const reps = r.min === r.max ? `${r.max}` : `${r.min}–${r.max}`;
-  return `${e.sets} × ${reps}${e.perSide ? '/lado' : ''}`;
-}
-
-/** Fechas (YYYY-MM-DD) de lunes a domingo de la semana actual. */
-function currentWeekRange(): [string, string] {
+/** Fechas de lunes a domingo de la semana actual, en el orden de WEEK. */
+function weekDates(): Date[] {
   const d = new Date();
-  const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
-  const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
-  return [localDate(monday.getTime()), localDate(sunday.getTime())];
+  return WEEK.map((_, i) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7) + i));
 }
 
-export function TodayScreen({ onStartGym, onStartSwim }: { onStartGym: (id: string) => void; onStartSwim: (id: string) => void }) {
+type Kind = 'gym' | 'swim';
+
+export function TodayScreen({ onGym, onSwim }: { onGym: (id: string, start: boolean) => void; onSwim: (id: string, start: boolean) => void }) {
   const { data, update, week } = useStore();
   const todayWeekday = new Date().getDay();
   const [weekday, setWeekday] = useState(todayWeekday);
+  const [choice, setChoice] = useState<Kind | null>(null);
+  const [open, setOpen] = useState<Exercise | null>(null);
+
+  const dates = weekDates();
+  const from = localDate(dates[0].getTime());
+  const to = localDate(dates[6].getTime());
+  const inWeek = (x: { date: string }) => x.date >= from && x.date <= to;
+  const gymDone = new Set(data.workouts.filter(inWeek).map((w) => w.sessionId));
+  const swimDone = new Set(data.swims.filter(inWeek).map((s) => s.sessionId));
+
   const plan = dayPlan(weekday);
   const gym = plan.gym ? GYM_SESSIONS[plan.gym] : undefined;
   const swim = plan.swim ? SWIM_SESSIONS[plan.swim] : undefined;
-  const today = localDate();
-  const isToday = weekday === todayWeekday;
-  const gymDoneToday = isToday && gym && data.workouts.some((w) => w.sessionId === gym.id && w.date === today);
-  const swimDoneToday = isToday && swim && data.swims.some((s) => s.sessionId === swim.id && s.date === today);
-  const dateLabel = new Date().toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
+  // Días dobles: primero el gimnasio; cuando ya está hecho, toca la piscina.
+  const kind: Kind | null = gym && swim ? (choice ?? (gymDone.has(gym.id) ? 'swim' : 'gym')) : gym ? 'gym' : swim ? 'swim' : null;
+  const session = kind === 'gym' ? gym : kind === 'swim' ? swim : undefined;
+  const done = kind === 'gym' ? gymDone.has(gym!.id) : kind === 'swim' ? swimDone.has(swim!.id) : false;
 
-  const [from, to] = currentWeekRange();
-  const inWeek = (date: string) => date >= from && date <= to;
-  const gymWeek = new Set(data.workouts.filter((w) => inWeek(w.date)).map((w) => w.date)).size;
-  const swimWeek = new Set(data.swims.filter((s) => inWeek(s.date)).map((s) => s.date)).size;
-  const gymGoal = WEEK.filter((d) => d.gym).length;
-  const swimGoal = WEEK.filter((d) => d.swim).length;
-  const minutesWeek = Math.round(
-    [...data.workouts, ...data.swims].filter((x) => inWeek(x.date)).reduce((acc, x) => acc + (x.endedAt - x.startedAt), 0) / 60000,
-  );
-
-  const active = data.activeGym;
+  const activeGym = data.activeGym;
   const activeSwim = data.activeSwim && !data.activeSwim.finished ? data.activeSwim : null;
-  const swimMin = swim ? Math.round(totalSwimSec(expandSwim(swim)) / 60) : 0;
+  const isActive = (kind === 'gym' && activeGym?.sessionId === gym!.id) || (kind === 'swim' && activeSwim?.sessionId === swim!.id);
+
+  const pick = (wd: number) => {
+    setWeekday(wd);
+    setChoice(null);
+  };
+  const go = (start: boolean) => {
+    if (kind === 'gym') onGym(gym!.id, start);
+    else if (kind === 'swim') onSwim(swim!.id, start);
+  };
+
+  const muscles = gym ? [...new Set<Muscle>(gym.exercises.map((e) => e.muscles[0]))] : [];
+  const nextDay = Array.from({ length: 7 }, (_, i) => dayPlan((weekday + 1 + i) % 7)).find((d) => d.gym || d.swim)!;
+
+  const note = isAdaptationWeek(week)
+    ? `Semana ${week} de ${PROGRESSION.adaptationWeeks} de adaptación: usa pesos cómodos y enfócate en la técnica.`
+    : isDeloadWeek(week)
+      ? 'Semana de descarga: mismos ejercicios, la mitad de series.'
+      : null;
+
+  // Sesión a medias que no es la que se está viendo.
+  const pending =
+    activeGym && !(kind === 'gym' && isActive)
+      ? { title: GYM_SESSIONS[activeGym.sessionId]?.title ?? 'Gimnasio', resume: () => onGym(activeGym.sessionId, false) }
+      : activeSwim && !(kind === 'swim' && isActive)
+        ? { title: `Natación: ${SWIM_SESSIONS[activeSwim.sessionId]?.title.toLowerCase() ?? ''}`, resume: () => onSwim(activeSwim.sessionId, false) }
+        : null;
 
   return (
-    <div className="stack">
-      <div className="page-title">
-        <span className="eyebrow">Hoy</span>
-        <h1 className="capitalize">{dateLabel}</h1>
+    <div>
+      <div className="days" role="group" aria-label="Elegir día">
+        {WEEK.map((d, i) => (
+          <button
+            key={d.weekday}
+            className={`day ${d.weekday === todayWeekday ? 'is-today' : ''}`}
+            aria-pressed={d.weekday === weekday}
+            aria-label={`${d.name} ${dates[i].getDate()}${d.weekday === todayWeekday ? ', hoy' : ''}: ${[d.gym && 'gimnasio', d.swim && 'piscina'].filter(Boolean).join(' y ') || 'descanso'}`}
+            onClick={() => pick(d.weekday)}
+          >
+            <span className="day-name">{LETTER[d.weekday]}</span>
+            <span className="day-num">{dates[i].getDate()}</span>
+            <span className="day-dots">
+              {d.gym && <i className={`dot gym ${gymDone.has(d.gym) ? 'done' : ''}`} />}
+              {d.swim && <i className={`dot pool ${swimDone.has(d.swim) ? 'done' : ''}`} />}
+            </span>
+          </button>
+        ))}
       </div>
 
-      <div className="kpis" aria-label="Resumen de la semana">
-        <div className="kpi">
-          <span className="kpi-label">Gym</span>
-          <span className="kpi-value">
-            {gymWeek}
-            <span className="muted small">/{gymGoal}</span>
-          </span>
-          <div className="meter">
-            <span style={{ width: `${Math.min(100, (gymWeek / gymGoal) * 100)}%` }} />
-          </div>
-        </div>
-        <div className="kpi">
-          <span className="kpi-label">Natación</span>
-          <span className="kpi-value">
-            {swimWeek}
-            <span className="muted small">/{swimGoal}</span>
-          </span>
-          <div className="meter swim">
-            <span style={{ width: `${Math.min(100, (swimWeek / swimGoal) * 100)}%` }} />
-          </div>
-        </div>
-        <div className="kpi">
-          <span className="kpi-label">Minutos</span>
-          <span className="kpi-value">{minutesWeek}</span>
-          <span className="kpi-sub">esta semana</span>
-        </div>
+      <div className="ring-stage">
+        {session ? (
+          <button className="ring-btn" onClick={() => go(true)} aria-label={`${isActive ? 'Continuar' : 'Empezar'} ${session.title}`}>
+            <Ring pulse tone={kind === 'swim' ? 'suave' : 'iris'}>
+              {isActive ? 'Continuar' : done ? 'Repetir' : 'Empezar'}
+            </Ring>
+          </button>
+        ) : (
+          <Ring tone="descanso">
+            <span className="soft">Descanso</span>
+          </Ring>
+        )}
       </div>
 
-      <WeekBanners week={week} />
-
-      {active && (
-        <section className="card card-live">
-          <div className="card-header">
-            <span className="icon-tile" aria-hidden>
-              <Dumbbell size={20} />
-            </span>
-            <div className="grow">
-              <span className="eyebrow">Sesión en curso</span>
-              <div className="card-title">{GYM_SESSIONS[active.sessionId]?.title ?? 'Gym'}</div>
-              <div className="card-meta">
-                <span>{Object.keys(active.logs).length} series registradas</span>
-              </div>
-            </div>
-          </div>
-          <div className="row">
-            <button className="btn btn-primary btn-lg grow" onClick={() => onStartGym(active.sessionId)}>
-              <Play size={18} /> Continuar
-            </button>
-            <button
-              className="btn btn-ghost btn-lg"
-              onClick={() => {
-                if (confirm('¿Descartar la sesión en curso? Se perderán las series de hoy que no hayas terminado.')) {
-                  update((d) => ({ ...d, activeGym: null }));
-                }
-              }}
-            >
-              Descartar
-            </button>
-          </div>
-        </section>
-      )}
-
-      {activeSwim && (
-        <section className="card card-live swim">
-          <div className="card-header">
-            <span className="icon-tile swim" aria-hidden>
-              <Waves size={20} />
-            </span>
-            <div className="grow">
-              <span className="eyebrow">Natación en curso</span>
-              <div className="card-title">{SWIM_SESSIONS[activeSwim.sessionId]?.title ?? 'Natación'}</div>
-            </div>
-          </div>
-          <div className="row">
-            <button className="btn btn-swim btn-lg grow" onClick={() => onStartSwim(activeSwim.sessionId)}>
-              <Play size={18} /> Continuar
-            </button>
-            <button className="btn btn-ghost btn-lg" onClick={() => update((d) => ({ ...d, activeSwim: null }))}>
-              Descartar
-            </button>
-          </div>
-        </section>
-      )}
-
-      <div>
-        <div className="section-label" style={{ marginBottom: 8, marginTop: 0 }}>
-          <span className="eyebrow">Plan semanal</span>
-          {!isToday && (
-            <button className="btn btn-ghost btn-sm" onClick={() => setWeekday(todayWeekday)}>
-              <RotateCcw size={14} /> Volver a hoy
-            </button>
+      <div className="stack">
+        <header className="center">
+          <h1>{session ? session.title : 'Día de descanso'}</h1>
+          {done && (
+            <p className="row center-row" style={{ color: 'var(--green)', gap: 6 }}>
+              <Check size={18} strokeWidth={3} /> Hecha esta semana
+            </p>
           )}
-        </div>
-        <div className="seg" role="tablist" aria-label="Elegir día">
-          {WEEK.map((d) => (
-            <button
-              key={d.weekday}
-              role="tab"
-              aria-selected={weekday === d.weekday}
-              aria-label={d.name}
-              className={weekday === d.weekday ? 'active' : ''}
-              onClick={() => setWeekday(d.weekday)}
-            >
-              {SHORT[d.weekday]}
-              {d.weekday === todayWeekday && <span className="seg-dot" aria-hidden />}
+          {!session && <p className="muted">Si quieres moverte, camina un rato a paso ligero.</p>}
+          {session && !done && note && (
+            <p className="muted small" style={{ marginTop: 6, textWrap: 'balance' }}>
+              {note}
+            </p>
+          )}
+        </header>
+
+        {gym && swim && (
+          <div className="pills" role="group" aria-label="Primero el gimnasio y después la piscina">
+            <button className="pill" aria-pressed={kind === 'gym'} onClick={() => setChoice('gym')}>
+              {gymDone.has(gym.id) && <Check size={18} strokeWidth={3} />} 1. Gimnasio
             </button>
-          ))}
-        </div>
+            <button className="pill" aria-pressed={kind === 'swim'} onClick={() => setChoice('swim')}>
+              {swimDone.has(swim.id) && <Check size={18} strokeWidth={3} />} 2. Piscina
+            </button>
+          </div>
+        )}
+
+        {session && (
+          <div className="tiles">
+            <div className="tile">
+              <Clock3 size={20} aria-hidden />
+              <strong className="iris-text">{kind === 'gym' ? gym!.durationMin : Math.round(totalSwimSec(expandSwim(swim!)) / 60)} min</strong>
+            </div>
+            <div className="tile tile-action grow">
+              <span className="row" style={{ gap: 8, paddingLeft: 6 }}>
+                {kind === 'gym' ? <Dumbbell size={20} aria-hidden /> : <Waves size={20} aria-hidden />}
+                {kind === 'gym' ? `${gym!.exercises.length} ejercicios` : `${swim!.blocks.length} bloques`}
+              </span>
+              <button className="tile-btn" onClick={() => go(false)} aria-label="Opciones de la sesión">
+                <SlidersHorizontal size={22} />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {pending && (
+          <section className="card stack-sm">
+            <div>
+              <h2>Tienes una sesión a medias</h2>
+              <p className="muted">{pending.title}</p>
+            </div>
+            <div className="row">
+              <button className="btn btn-blue grow" onClick={pending.resume}>
+                Continuar
+              </button>
+              <button
+                className="btn"
+                onClick={() => {
+                  if (confirm('¿Descartar la sesión a medias? Se perderá lo que registraste en ella.')) update((d) => ({ ...d, activeGym: null, activeSwim: null }));
+                }}
+              >
+                Descartar
+              </button>
+            </div>
+          </section>
+        )}
+
+        {kind === 'gym' && (
+          <div className="stack-sm">
+            <div className="tags-scroll">
+              {muscles.map((m) => (
+                <MuscleTag key={m} muscle={m} />
+              ))}
+            </div>
+            <ol className="cards">
+              {gym!.exercises.map((e, i) => (
+                <li key={`${e.id}-${i}`}>
+                  <button className="ex-card" onClick={() => setOpen(e)}>
+                    <Body muscles={e.muscles} />
+                    <span className="grow">
+                      <h3>{e.nameEs}</h3>
+                      <span className="ex-meta">
+                        <MuscleTag muscle={e.muscles[0]} /> {setsLabel(e)}
+                      </span>
+                    </span>
+                    <ChevronRight size={20} aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+
+        {kind === 'swim' && (
+          <ol className="cards">
+            {swim!.blocks.map((b, i) => (
+              <li key={b.id} className="ex-card pool-card">
+                <span className="mins">
+                  <strong className="iris-text">{blockMinutes(swim!)[i]}</strong>
+                  <span>min</span>
+                </span>
+                <div className="grow">
+                  <h3 style={{ marginBottom: 2 }}>{b.name}</h3>
+                  <p className="muted small">{applyBelt(b.summary, data.settings.swimBelt)}</p>
+                  <SwimVideos videos={b.videos} />
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+
+        {!session && (
+          <button className="ex-card" onClick={() => pick(nextDay.weekday)}>
+            <span className="mins" aria-hidden>
+              <Layers size={28} />
+            </span>
+            <span className="grow">
+              <h3 style={{ marginBottom: 2 }}>Lo que sigue: {nextDay.name.toLowerCase()}</h3>
+              <span className="muted small">
+                {[nextDay.gym && GYM_SESSIONS[nextDay.gym].title, nextDay.swim && 'piscina'].filter(Boolean).join(' y ')}
+              </span>
+            </span>
+            <ChevronRight size={20} aria-hidden />
+          </button>
+        )}
       </div>
 
-      {gym && swim && (
-        <Callout tone="info">
-          <strong>Día doble.</strong> Primero el gimnasio y después la piscina, en ese orden.
-        </Callout>
-      )}
-
-      {!gym && !swim && (
-        <section className="card">
-          <div className="card-header" style={{ marginBottom: 0 }}>
-            <span className="icon-tile neutral" aria-hidden>
-              <Coffee size={20} />
-            </span>
-            <div className="grow">
-              <span className="eyebrow">{plan.name}</span>
-              <div className="card-title">Día de descanso</div>
-              <div className="card-meta">{plan.restNote}</div>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {gym && (
-        <section className="card">
-          <div className="card-header">
-            <span className="icon-tile" aria-hidden>
-              <Dumbbell size={20} />
-            </span>
-            <div className="grow">
-              <span className="eyebrow">{swim ? 'Bloque 1 · Gimnasio' : 'Gimnasio'}</span>
-              <div className="card-title">{gym.title}</div>
-              <div className="card-meta">
-                <span>
-                  <Clock size={14} /> ~{gym.durationMin} min
-                </span>
-                <span>
-                  <ListOrdered size={14} /> {gym.exercises.length} ejercicios
-                </span>
-              </div>
-            </div>
-            {gymDoneToday && (
-              <span className="pill pill-success">
-                <CircleCheck size={14} /> Hecho
-              </span>
-            )}
-          </div>
-          <ol className="data-list numbered">
-            {gym.exercises.map((e, i) => (
-              <li key={`${e.id}-${i}`}>
-                <span className="label">{e.nameEs}</span>
-                <span className="value">{setsLabel(e)}</span>
-              </li>
-            ))}
-          </ol>
-          <p className="small muted" style={{ margin: '10px 0 14px' }}>
-            Calentamiento: 5 min de caminadora + 2 min de movilidad. {RIR_REMINDER}
-          </p>
-          <button className="btn btn-primary btn-xl btn-block" onClick={() => onStartGym(gym.id)}>
-            <Play size={20} /> {active?.sessionId === gym.id ? 'Continuar gym' : 'Empezar gym'}
-          </button>
-        </section>
-      )}
-
-      {swim && (
-        <section className="card">
-          <div className="card-header">
-            <span className="icon-tile swim" aria-hidden>
-              <Waves size={20} />
-            </span>
-            <div className="grow">
-              <span className="eyebrow">{gym ? 'Bloque 2 · Piscina' : 'Piscina'}</span>
-              <div className="card-title">Natación · {swim.title}</div>
-              <div className="card-meta">
-                <span>
-                  <Clock size={14} /> {swimMin} min
-                </span>
-                <span>
-                  <ListOrdered size={14} /> {swim.blocks.length} bloques
-                </span>
-              </div>
-            </div>
-            {swimDoneToday && (
-              <span className="pill pill-success">
-                <CircleCheck size={14} /> Hecho
-              </span>
-            )}
-          </div>
-          <ol className="data-list numbered" style={{ marginBottom: 14 }}>
-            {swim.blocks.map((b) => (
-              <li key={b.id}>
-                <span className="label">
-                  {b.name}
-                  <span className="sub">{applyBelt(b.summary, data.settings.swimBelt)}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
-          <button className="btn btn-swim btn-xl btn-block" onClick={() => onStartSwim(swim.id)}>
-            <Play size={20} /> Empezar natación
-          </button>
-        </section>
-      )}
+      {open && <ExerciseSheet exercise={open} onClose={() => setOpen(null)} />}
     </div>
   );
 }

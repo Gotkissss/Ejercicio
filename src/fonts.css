@@ -1,9 +1,19 @@
-/* Inter variable, solo el subconjunto latino (cubre español: á é í ó ú ñ ü ¿ ¡ — ·).
-   Se incluye en el build para que funcione sin internet. */
+/* Poppins, solo el subconjunto latino (cubre el español). Va en el build: funciona sin internet. */
 @font-face {
-  font-family: 'Inter Variable';
-  font-style: normal;
+  font-family: 'Poppins';
   font-display: swap;
-  font-weight: 100 900;
-  src: url('../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2-variations');
+  font-weight: 400;
+  src: url('../node_modules/@fontsource/poppins/files/poppins-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Poppins';
+  font-display: swap;
+  font-weight: 500;
+  src: url('../node_modules/@fontsource/poppins/files/poppins-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Poppins';
+  font-display: swap;
+  font-weight: 600;
+  src: url('../node_modules/@fontsource/poppins/files/poppins-latin-600-normal.woff2') format('woff2');
 }

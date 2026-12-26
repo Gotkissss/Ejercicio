@@ -14,6 +14,8 @@
  * ============================================================
  */
 
+import type { Muscle } from './muscles';
+
 // ---------- Tipos ----------
 
 export type ProgressionGroup = 'upper' | 'lower';
@@ -44,6 +46,8 @@ export interface Exercise {
   id: string;
   nameEs: string;
   nameEn: string;
+  /** Músculos que trabaja; el primero es el principal (etiqueta y miniatura). */
+  muscles: Muscle[];
   sets: number;
   /** Rango de repeticiones (ejercicios por reps). */
   reps?: RepRange;
@@ -172,6 +176,7 @@ const lateralRaise = (sets: number): Exercise => ({
   id: 'dumbbell-lateral-raise',
   nameEs: 'Elevaciones laterales',
   nameEn: 'Dumbbell Lateral Raise',
+  muscles: ['shoulders'],
   sets,
   reps: { min: 12, max: 20 },
   restSec: 60,
@@ -190,6 +195,7 @@ const tricepPushdown = (reps: RepRange): Exercise => ({
   id: 'cable-tricep-pushdown',
   nameEs: 'Extensión de tríceps en polea',
   nameEn: 'Cable Tricep Pushdown',
+  muscles: ['triceps'],
   sets: 3,
   reps,
   restSec: 60,
@@ -207,6 +213,7 @@ const cableCrunch: Exercise = {
   id: 'cable-crunch',
   nameEs: 'Crunch en polea arrodillado',
   nameEn: 'Cable Crunch',
+  muscles: ['abs'],
   sets: 3,
   reps: { min: 12, max: 15 },
   restSec: 60,
@@ -232,6 +239,7 @@ export const GYM_SESSIONS: Record<string, GymSession> = {
         id: 'dumbbell-goblet-squat',
         nameEs: 'Sentadilla goblet',
         nameEn: 'Dumbbell Goblet Squat',
+        muscles: ['quads', 'glutes'],
         sets: 4,
         reps: { min: 8, max: 12 },
         restSec: 120,
@@ -250,6 +258,7 @@ export const GYM_SESSIONS: Record<string, GymSession> = {
         id: 'dumbbell-romanian-deadlift',
         nameEs: 'Peso muerto rumano con mancuernas',
         nameEn: 'Dumbbell Romanian Deadlift',
+        muscles: ['hamstrings', 'glutes'],
         sets: 3,
         reps: { min: 8, max: 12 },
         restSec: 120,
@@ -267,6 +276,7 @@ export const GYM_SESSIONS: Record<string, GymSession> = {
         id: 'dumbbell-standing-calf-raise',
         nameEs: 'Elevación de talones de pie',
         nameEn: 'Dumbbell Standing Calf Raise',
+        muscles: ['calves'],
         sets: 4,
         reps: { min: 12, max: 20 },
         restSec: 60,
@@ -285,6 +295,7 @@ export const GYM_SESSIONS: Record<string, GymSession> = {
         id: 'plank',
         nameEs: 'Plancha',
         nameEn: 'Plank',
+        muscles: ['abs'],
         sets: 3,
         timed: { startSec: 30, maxSec: 60, weeklyIncrementSec: 5 },
         restSec: 45,
@@ -311,6 +322,7 @@ export const GYM_SESSIONS: Record<string, GymSession> = {
         id: 'dumbbell-bench-press',
         nameEs: 'Press de pecho con mancuernas',
         nameEn: 'Dumbbell Bench Press',
+        muscles: ['chest', 'triceps'],
         sets: 4,
         reps: { min: 8, max: 12 },
         restSec: 120,
@@ -328,6 +340,7 @@ export const GYM_SESSIONS: Record<string, GymSession> = {
         id: 'incline-dumbbell-press',
         nameEs: 'Press inclinado con mancuernas',
         nameEn: 'Incline Dumbbell Press',
+        muscles: ['chest', 'shoulders'],
         sets: 3,
         reps: { min: 8, max: 12 },
         restSec: 120,
@@ -343,6 +356,7 @@ export const GYM_SESSIONS: Record<string, GymSession> = {
         id: 'seated-dumbbell-shoulder-press',
         nameEs: 'Press de hombro sentado',
         nameEn: 'Seated Dumbbell Shoulder Press',
+        muscles: ['shoulders', 'triceps'],
         sets: 3,
         reps: { min: 8, max: 12 },
         restSec: 90,
@@ -358,6 +372,7 @@ export const GYM_SESSIONS: Record<string, GymSession> = {
         id: 'dumbbell-fly',
         nameEs: 'Aperturas con mancuernas',
         nameEn: 'Dumbbell Fly',
+        muscles: ['chest'],
         sets: 3,
         reps: { min: 12, max: 15 },
         restSec: 75,
@@ -390,6 +405,7 @@ export const GYM_SESSIONS: Record<string, GymSession> = {
         id: 'cable-bicep-curl',
         nameEs: 'Curl en polea con barra',
         nameEn: 'Cable Bicep Curl',
+        muscles: ['biceps'],
         sets: 3,
         reps: { min: 10, max: 12 },
         restSec: 60,
@@ -402,6 +418,7 @@ export const GYM_SESSIONS: Record<string, GymSession> = {
         id: 'seated-dumbbell-overhead-tricep-extension',
         nameEs: 'Extensión de tríceps sobre la cabeza',
         nameEn: 'Seated Dumbbell Overhead Tricep Extension',
+        muscles: ['triceps'],
         sets: 3,
         reps: { min: 10, max: 12 },
         restSec: 60,
@@ -418,6 +435,7 @@ export const GYM_SESSIONS: Record<string, GymSession> = {
         id: 'dumbbell-hammer-curl',
         nameEs: 'Curl martillo',
         nameEn: 'Dumbbell Hammer Curl',
+        muscles: ['biceps'],
         sets: 3,
         reps: { min: 10, max: 12 },
         restSec: 60,
@@ -439,6 +457,7 @@ export const GYM_SESSIONS: Record<string, GymSession> = {
         id: 'cable-lat-pulldown',
         nameEs: 'Jalón al pecho',
         nameEn: 'Cable Lat Pulldown',
+        muscles: ['back', 'biceps'],
         sets: 4,
         reps: { min: 8, max: 12 },
         restSec: 120,
@@ -456,6 +475,7 @@ export const GYM_SESSIONS: Record<string, GymSession> = {
         id: 'one-arm-dumbbell-row',
         nameEs: 'Remo con mancuerna a una mano',
         nameEn: 'One Arm Dumbbell Row',
+        muscles: ['back'],
         sets: 3,
         reps: { min: 8, max: 12 },
         perSide: true,
@@ -469,6 +489,7 @@ export const GYM_SESSIONS: Record<string, GymSession> = {
         id: 'seated-cable-row',
         nameEs: 'Remo en polea sentado',
         nameEn: 'Seated Cable Row',
+        muscles: ['back'],
         sets: 3,
         reps: { min: 10, max: 12 },
         restSec: 90,
@@ -485,6 +506,7 @@ export const GYM_SESSIONS: Record<string, GymSession> = {
         id: 'dumbbell-rear-delt-fly',
         nameEs: 'Pájaros',
         nameEn: 'Dumbbell Rear Delt Fly',
+        muscles: ['rear-delts'],
         sets: 3,
         reps: { min: 12, max: 15 },
         restSec: 60,
@@ -500,6 +522,7 @@ export const GYM_SESSIONS: Record<string, GymSession> = {
         id: 'dumbbell-pullover',
         nameEs: 'Pullover con mancuerna',
         nameEn: 'Dumbbell Pullover',
+        muscles: ['back', 'chest'],
         sets: 3,
         reps: { min: 12, max: 12 },
         restSec: 60,
@@ -524,6 +547,7 @@ export const GYM_SESSIONS: Record<string, GymSession> = {
         id: 'dumbbell-bulgarian-split-squat',
         nameEs: 'Sentadilla búlgara',
         nameEn: 'Dumbbell Bulgarian Split Squat',
+        muscles: ['quads', 'glutes'],
         sets: 3,
         reps: { min: 10, max: 10 },
         perSide: true,
@@ -541,6 +565,7 @@ export const GYM_SESSIONS: Record<string, GymSession> = {
         id: 'dumbbell-hip-thrust',
         nameEs: 'Hip thrust con mancuerna',
         nameEn: 'Dumbbell Hip Thrust',
+        muscles: ['glutes', 'hamstrings'],
         sets: 3,
         reps: { min: 10, max: 12 },
         restSec: 90,
@@ -558,6 +583,7 @@ export const GYM_SESSIONS: Record<string, GymSession> = {
         id: 'paused-goblet-squat',
         nameEs: 'Sentadilla goblet con pausa',
         nameEn: 'Paused Goblet Squat',
+        muscles: ['quads', 'glutes'],
         sets: 3,
         reps: { min: 10, max: 10 },
         restSec: 90,
@@ -570,6 +596,7 @@ export const GYM_SESSIONS: Record<string, GymSession> = {
         id: 'lying-leg-raise',
         nameEs: 'Elevación de piernas acostado',
         nameEn: 'Lying Leg Raise',
+        muscles: ['abs'],
         sets: 3,
         reps: { min: 12, max: 15 },
         restSec: 60,
@@ -632,20 +659,20 @@ export const SWIM_SESSIONS: Record<string, SwimSession> = {
       {
         id: 'warmup',
         name: 'Calentamiento',
-        summary: 'Óvalo suave alternando libre y pecho — 10 min',
+        summary: 'Óvalo suave alternando libre y pecho',
         parts: [iv('Calentamiento', 'Nado suave en óvalo alternando libre y pecho.', min(10), 'suave')],
       },
       {
         id: 'technique',
         name: 'Técnica',
-        summary: 'Libre respirando cada 3 brazadas (bilateral) — 10 min',
+        summary: 'Libre respirando cada 3 brazadas (bilateral)',
         videos: [VIDEOS.bilateral, VIDEOS.catchUp],
         parts: [iv('Técnica: respiración bilateral', 'Libre en óvalo respirando cada 3 brazadas, alternando lados.', min(10), 'técnica')],
       },
       {
         id: 'main',
         name: 'Principal',
-        summary: '3 × 12 min de libre continuo, 2 min de pecho suave entre bloques — 40 min',
+        summary: '3 × 12 min de libre continuo, 2 min de pecho suave entre bloques',
         parts: [
           {
             type: 'repeat',
@@ -659,7 +686,7 @@ export const SWIM_SESSIONS: Record<string, SwimSession> = {
       {
         id: 'legs',
         name: 'Piernas',
-        summary: '6 × (1 min patada en el borde + 30 s descanso) — 9 min',
+        summary: '6 × (1 min patada en el borde + 30 s descanso)',
         parts: [
           {
             type: 'repeat',
@@ -675,7 +702,7 @@ export const SWIM_SESSIONS: Record<string, SwimSession> = {
       {
         id: 'extra',
         name: 'Extra',
-        summary: 'Pecho continuo a ritmo cómodo — 11 min',
+        summary: 'Pecho continuo a ritmo cómodo',
         parts: [iv('Pecho continuo', 'Pecho en óvalo a ritmo cómodo.', min(11), 'moderado')],
       },
       {
@@ -695,13 +722,13 @@ export const SWIM_SESSIONS: Record<string, SwimSession> = {
       {
         id: 'warmup',
         name: 'Calentamiento',
-        summary: 'Óvalo suave — 10 min',
+        summary: 'Óvalo suave',
         parts: [iv('Calentamiento', 'Nado suave en óvalo.', min(10), 'suave')],
       },
       {
         id: 'technique',
         name: 'Técnica',
-        summary: 'Patada de delfín boca abajo con brazos estirados — 10 min',
+        summary: 'Patada de delfín boca abajo con brazos estirados',
         videos: [VIDEOS.dolphin],
         parts: [
           iv('Técnica: patada de delfín', 'Boca abajo, brazos estirados al frente, patada de delfín en óvalo. Respira cuando haga falta.', min(10), 'técnica'),
@@ -710,7 +737,7 @@ export const SWIM_SESSIONS: Record<string, SwimSession> = {
       {
         id: 'main',
         name: 'Principal',
-        summary: '3 rondas de 8 × (30 s libre a tope + 30 s suave), 3 min suaves entre rondas — 30 min',
+        summary: '3 rondas de 8 × (30 s libre a tope + 30 s suave), 3 min suaves entre rondas',
         parts: [
           {
             type: 'repeat',
@@ -734,7 +761,7 @@ export const SWIM_SESSIONS: Record<string, SwimSession> = {
       {
         id: 'legs',
         name: 'Piernas',
-        summary: '10 × (20 s patada en el borde a tope + 20 s descanso) — ~7 min',
+        summary: '10 × (20 s patada en el borde a tope + 20 s descanso)',
         parts: [
           {
             type: 'repeat',
@@ -750,7 +777,7 @@ export const SWIM_SESSIONS: Record<string, SwimSession> = {
       {
         id: 'second',
         name: 'Segundo bloque',
-        summary: '4 × (4 min pecho fuerte + 1 min suave) — 20 min',
+        summary: '4 × (4 min pecho fuerte + 1 min suave)',
         parts: [
           {
             type: 'repeat',
@@ -780,7 +807,7 @@ export const SWIM_SESSIONS: Record<string, SwimSession> = {
       {
         id: 'warmup',
         name: 'Calentamiento',
-        summary: 'Óvalo suave — 10 min',
+        summary: 'Óvalo suave',
         parts: [iv('Calentamiento', 'Nado suave en óvalo.', min(10), 'suave')],
       },
       {
@@ -796,13 +823,13 @@ export const SWIM_SESSIONS: Record<string, SwimSession> = {
       {
         id: 'pyramid',
         name: 'Pirámide',
-        summary: '2-4-6-8-6-4-2 min alternando libre y pecho, 1 min de descanso entre cada uno — 38 min',
+        summary: '2-4-6-8-6-4-2 min alternando libre y pecho, 1 min de descanso entre cada uno',
         parts: pyramid([2, 4, 6, 8, 6, 4, 2]),
       },
       {
         id: 'legs',
         name: 'Piernas',
-        summary: '5 × (1 min patada vertical o en el borde + 30 s descanso) — ~8 min',
+        summary: '5 × (1 min patada vertical o en el borde + 30 s descanso)',
         parts: [
           {
             type: 'repeat',
@@ -818,13 +845,13 @@ export const SWIM_SESSIONS: Record<string, SwimSession> = {
       {
         id: 'free',
         name: 'Libre elección',
-        summary: 'Suave: perrito, espalda o pecho — 9 min',
+        summary: 'Suave: perrito, espalda o pecho',
         parts: [iv('Libre elección suave', 'Perrito, espalda o pecho, suave, en óvalo.', min(9), 'suave')],
       },
       {
         id: 'cooldown',
         name: 'Calma',
-        summary: 'Calma y estiramientos — 10 min',
+        summary: 'Calma y estiramientos',
         parts: [iv('Calma', 'Nado muy suave en óvalo.', min(5), 'suave'), stretch(5)],
       },
     ],
@@ -845,8 +872,8 @@ function pyramid(minutes: number[]): SwimInterval[] {
 // ---------- Calendario semanal ----------
 
 export const WEEK: DayPlan[] = [
-  { weekday: 1, name: 'Lunes', gym: 'legs-a', swim: 'endurance' },
-  { weekday: 2, name: 'Martes', gym: 'chest-shoulders' },
+  { weekday: 1, name: 'Lunes', gym: 'legs-a' },
+  { weekday: 2, name: 'Martes', gym: 'chest-shoulders', swim: 'endurance' },
   { weekday: 3, name: 'Miércoles', gym: 'arms', swim: 'intervals' },
   { weekday: 4, name: 'Jueves', gym: 'back' },
   { weekday: 5, name: 'Viernes', gym: 'legs-b', swim: 'technique-pyramid' },

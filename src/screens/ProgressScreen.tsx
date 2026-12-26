@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Dumbbell, Trash2, Waves } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
 import { GYM_SESSIONS, SWIM_SESSIONS, allExercises } from '../data/routine';
 import { useStore } from '../store';
 import { exerciseHistory, workoutVolumeKg } from '../lib/stats';
 import { formatElapsed } from '../lib/timer';
 import { formatWeight, fromKg, localDate, roundForUnit } from '../lib/units';
-import { LineChart } from '../components/LineChart';
+import { BarChart } from '../components/BarChart';
 
 const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
@@ -34,11 +34,11 @@ function Calendar() {
   return (
     <section className="card">
       <div className="cal-head">
-        <button className="btn btn-ghost btn-icon" onClick={() => setOffset(offset - 1)} aria-label="Mes anterior">
+        <button className="btn-round" style={{ background: 'none' }} onClick={() => setOffset(offset - 1)} aria-label="Mes anterior">
           <ChevronLeft size={20} />
         </button>
-        <h3 className="capitalize">{first.toLocaleDateString('es', { month: 'long', year: 'numeric' })}</h3>
-        <button className="btn btn-ghost btn-icon" onClick={() => setOffset(offset + 1)} disabled={offset >= 0} aria-label="Mes siguiente">
+        <h2 className="capitalize">{first.toLocaleDateString('es', { month: 'long', year: 'numeric' })}</h2>
+        <button className="btn-round" style={{ background: 'none' }} onClick={() => setOffset(offset + 1)} disabled={offset >= 0} aria-label="Mes siguiente">
           <ChevronRight size={20} />
         </button>
       </div>
@@ -54,22 +54,18 @@ function Calendar() {
           const g = gymDays.has(key);
           const s = swimDays.has(key);
           return (
-            <span key={key} className={`cal-day ${g || s ? 'has' : ''} ${key === today ? 'today' : ''}`} title={[g && 'Gym', s && 'Natación'].filter(Boolean).join(' + ')}>
+            <span key={key} className={`cal-day ${g ? 'gym' : ''} ${s ? 'pool' : ''} ${key === today ? 'today' : ''}`} title={[g && 'Gimnasio', s && 'Piscina'].filter(Boolean).join(' y ')}>
               {day}
-              <span className="cal-dots">
-                {g && <i className="dot dot-gym" />}
-                {s && <i className="dot dot-swim" />}
-              </span>
             </span>
           );
         })}
       </div>
-      <div className="legend">
+      <div className="key">
         <span>
-          <i className="dot dot-gym" /> Gym · {monthGym}
+          <i className="swatch gym" /> Gimnasio, {monthGym}
         </span>
         <span>
-          <i className="dot dot-swim" /> Natación · {monthSwim}
+          <i className="swatch pool" /> Piscina, {monthSwim}
         </span>
       </div>
     </section>
@@ -103,7 +99,7 @@ export function ProgressScreen() {
       id: s.id,
       date: s.date,
       startedAt: s.startedAt,
-      title: `Natación · ${SWIM_SESSIONS[s.sessionId]?.title ?? s.sessionId}`,
+      title: `Natación: ${SWIM_SESSIONS[s.sessionId]?.title ?? s.sessionId}`,
       dur: s.endedAt - s.startedAt,
       extra: `${s.completedSteps}/${s.totalSteps} tramos`,
     })),
@@ -118,44 +114,34 @@ export function ProgressScreen() {
 
   const fmtW = (kg: number) => `${roundForUnit(fromKg(kg, unit), unit)} ${unit}`;
 
+  const volume = Math.round(fromKg(totalVolume, unit));
+
   return (
     <div className="stack">
-      <div className="page-title">
-        <span className="eyebrow">Historial</span>
-        <h1>Progreso</h1>
-      </div>
+      <header className="center">
+        <h1>Tu progreso</h1>
+        {data.workouts.length + data.swims.length === 0 && <p className="muted">Termina tu primera sesión y aquí verás cómo avanzas.</p>}
+      </header>
 
-      <div className="kpis">
-        <div className="kpi">
-          <span className="kpi-label">Gym</span>
-          <span className="kpi-value">{data.workouts.length}</span>
-          <span className="kpi-sub">sesiones</span>
+      <dl className="facts">
+        <div>
+          <dt>Sesiones</dt>
+          <dd>{data.workouts.length + data.swims.length}</dd>
         </div>
-        <div className="kpi">
-          <span className="kpi-label">Natación</span>
-          <span className="kpi-value">{data.swims.length}</span>
-          <span className="kpi-sub">sesiones</span>
+        <div>
+          <dt>Tiempo</dt>
+          <dd>{totalMinutes >= 120 ? `${Math.round(totalMinutes / 60)} h` : `${totalMinutes} min`}</dd>
         </div>
-        <div className="kpi">
-          <span className="kpi-label">Tiempo</span>
-          <span className="kpi-value">{totalMinutes >= 120 ? `${Math.round(totalMinutes / 60)} h` : totalMinutes}</span>
-          <span className="kpi-sub">{totalMinutes >= 120 ? 'en total' : 'minutos'}</span>
+        <div>
+          <dt>Levantado</dt>
+          <dd>{volume >= 10_000 ? `${(volume / 1000).toFixed(1)}k` : volume} {unit}</dd>
         </div>
-      </div>
-      {totalVolume > 0 && <p className="small muted">Volumen levantado acumulado: {formatWeight(totalVolume, unit)}.</p>}
+      </dl>
 
       <Calendar />
 
-      <section className="card">
-        <div className="card-header" style={{ marginBottom: 10 }}>
-          <span className="icon-tile" aria-hidden>
-            <Dumbbell size={20} />
-          </span>
-          <div className="grow">
-            <div className="card-title">Por ejercicio</div>
-            <div className="card-meta">Peso máximo y volumen por sesión</div>
-          </div>
-        </div>
+      <section className="card stack-sm">
+        <h2>Por ejercicio</h2>
         <select className="select" value={selected} onChange={(e) => setSelected(e.target.value)} aria-label="Ejercicio">
           {exercises.map((e) => (
             <option key={e.id} value={e.id}>
@@ -165,51 +151,48 @@ export function ProgressScreen() {
           ))}
         </select>
         {history.length === 0 ? (
-          <p className="small muted" style={{ marginTop: 12 }}>
-            Aún no hay series registradas de este ejercicio.
-          </p>
-        ) : ex.timed ? (
-          <>
-            <h4>Tiempo máximo</h4>
-            <LineChart points={history.map((p) => ({ label: shortDate(p.date), value: p.maxDurationSec }))} format={(v) => `${Math.round(v)} s`} />
-          </>
-        ) : ex.bodyweight ? (
-          <>
-            <h4>Reps máximas</h4>
-            <LineChart points={history.map((p) => ({ label: shortDate(p.date), value: p.maxReps }))} format={(v) => `${Math.round(v)}`} />
-          </>
+          <p className="muted">Registra una serie de este ejercicio para ver su gráfica.</p>
         ) : (
-          <>
-            <h4>Peso máximo</h4>
-            <LineChart points={history.filter((p) => p.maxWeightKg !== null).map((p) => ({ label: shortDate(p.date), value: p.maxWeightKg! }))} format={fmtW} />
-            <h4>Volumen</h4>
-            <LineChart points={history.map((p) => ({ label: shortDate(p.date), value: p.volumeKg }))} format={(v) => formatWeight(v, unit)} color="#a78bfa" />
-          </>
+          <div style={{ marginTop: 8 }} key={ex.id}>
+            {ex.timed ? (
+              <BarChart title="Tiempo máximo" points={history.map((p) => ({ label: shortDate(p.date), value: p.maxDurationSec }))} format={(v) => `${Math.round(v)} s`} />
+            ) : ex.bodyweight ? (
+              <BarChart title="Reps máximas" points={history.map((p) => ({ label: shortDate(p.date), value: p.maxReps }))} format={(v) => `${Math.round(v)} reps`} />
+            ) : (
+              <>
+                <BarChart
+                  title="Peso máximo"
+                  points={history.filter((p) => p.maxWeightKg !== null).map((p) => ({ label: shortDate(p.date), value: p.maxWeightKg! }))}
+                  format={fmtW}
+                />
+                <BarChart title="Volumen por sesión" points={history.map((p) => ({ label: shortDate(p.date), value: p.volumeKg }))} format={(v) => formatWeight(v, unit)} />
+              </>
+            )}
+          </div>
         )}
       </section>
 
-      <section className="card">
-        <h4 style={{ marginTop: 0 }}>Sesiones recientes</h4>
-        {recent.length === 0 && <p className="small muted">Todavía no hay sesiones registradas.</p>}
-        <ul className="data-list">
-          {recent.map((r) => (
-            <li key={r.id} style={{ alignItems: 'center' }}>
-              <span className={`icon-tile ${r.kind === 'swim' ? 'swim' : ''}`} style={{ width: 34, height: 34, borderRadius: 9 }} aria-hidden>
-                {r.kind === 'gym' ? <Dumbbell size={16} /> : <Waves size={16} />}
-              </span>
-              <span className="label">
-                {r.title}
-                <span className="sub num">
-                  {shortDate(r.date)} · {formatElapsed(r.dur)} · {r.extra}
+      {recent.length > 0 && (
+        <section className="card">
+          <h2>Sesiones recientes</h2>
+          <ul className="rows">
+            {recent.map((r) => (
+              <li key={r.id}>
+                <i className={`swatch ${r.kind === 'gym' ? 'gym' : 'pool'}`} aria-hidden />
+                <span className="label">
+                  {r.title}
+                  <span className="sub">
+                    {shortDate(r.date)}, {formatElapsed(r.dur)}, {r.extra}
+                  </span>
                 </span>
-              </span>
-              <button className="btn btn-ghost btn-icon" onClick={() => remove(r.kind, r.id)} aria-label="Borrar registro">
-                <Trash2 size={18} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
+                <button className="btn-round" style={{ background: 'none' }} onClick={() => remove(r.kind, r.id)} aria-label={`Borrar ${r.title} del ${shortDate(r.date)}`}>
+                  <Trash2 size={20} color="var(--muted)" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

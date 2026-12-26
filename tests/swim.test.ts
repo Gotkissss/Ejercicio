@@ -23,7 +23,7 @@ describe('expansión de sesiones de natación', () => {
     expect(totalSwimSec(steps)).toBe(30 * 60);
   });
 
-  it('lunes: 3 × 12 min con 2 min de pecho entre bloques (sin descanso al final)', () => {
+  it('martes: 3 × 12 min con 2 min de pecho entre bloques (sin descanso al final)', () => {
     const steps = expandSwim(SWIM_SESSIONS.endurance).filter((s) => s.blockId === 'main');
     expect(steps.map((s) => s.durationSec)).toEqual([720, 120, 720, 120, 720]);
   });

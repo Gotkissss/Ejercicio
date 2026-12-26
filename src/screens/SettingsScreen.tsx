@@ -48,26 +48,26 @@ export function SettingsScreen() {
 
   return (
     <div className="stack">
-      <div className="page-title">
-        <span className="eyebrow">Preferencias</span>
-        <h1>Ajustes</h1>
-      </div>
+      <h1>Ajustes</h1>
 
-      <span className="eyebrow group-title">Unidades</span>
-      <div className="group" style={{ padding: 12 }}>
-        <div className="seg lg" role="radiogroup" aria-label="Unidad de peso">
+      <section className="stack-sm">
+        <h2>Unidad de peso</h2>
+      <div className="stack-sm">
+        <div className="seg" role="radiogroup" aria-label="Unidad de peso">
           {(['kg', 'lb'] as const).map((u) => (
             <button key={u} role="radio" aria-checked={s.unit === u} className={s.unit === u ? 'active' : ''} onClick={() => set('unit', u)}>
               {u === 'kg' ? 'Kilogramos (kg)' : 'Libras (lb)'}
             </button>
           ))}
         </div>
-        <p className="small muted" style={{ marginTop: 8 }}>
+        <p className="small muted">
           Los pesos se guardan en kg; cambiar de unidad solo convierte lo que ves.
         </p>
       </div>
 
-      <span className="eyebrow group-title">Avisos</span>
+      </section>
+      <section className="stack-sm">
+        <h2>Avisos</h2>
       <div className="group">
         <SwitchRow title="Sonido" hint="Beep al terminar descansos y tramos." checked={s.sound} onChange={(v) => set('sound', v)} />
         <SwitchRow title="Vibración" hint="No disponible en iPhone (limitación de iOS)." checked={s.vibration} onChange={(v) => set('vibration', v)} />
@@ -84,7 +84,9 @@ export function SettingsScreen() {
         </button>
       </div>
 
-      <span className="eyebrow group-title">Entrenamiento</span>
+      </section>
+      <section className="stack-sm">
+        <h2>Entrenamiento</h2>
       <div className="group">
         <SwitchRow title="Transición entre ejercicios" hint="Temporizador de 2 min al cambiar de ejercicio." checked={s.transitionTimer} onChange={(v) => set('transitionTimer', v)} />
         <SwitchRow title="Cinturón de nado estático" hint='Cambia "en óvalo" por "atado al cinturón".' checked={s.swimBelt} onChange={(v) => set('swimBelt', v)} />
@@ -97,7 +99,9 @@ export function SettingsScreen() {
         </label>
       </div>
 
-      <span className="eyebrow group-title">Datos</span>
+      </section>
+      <section className="stack-sm">
+        <h2>Datos</h2>
       <div className="group">
         <button className="setting" onClick={doExport}>
           <Download size={20} />
@@ -136,16 +140,18 @@ export function SettingsScreen() {
       )}
       <p className="small muted">Todo se guarda solo en este dispositivo. Exporta un respaldo de vez en cuando.</p>
 
-      <span className="eyebrow group-title">Instalar en el celular</span>
+      </section>
+      <section className="stack-sm">
+        <h2>Instalar en el celular</h2>
       <div className="group">
-        <div className="setting">
+        <div className="setting static">
           <Smartphone size={20} />
           <span className="grow">
             <span className="setting-title">Android (Chrome)</span>
             <span className="setting-hint">Menú ⋮ → "Instalar app".</span>
           </span>
         </div>
-        <div className="setting">
+        <div className="setting static">
           <Smartphone size={20} />
           <span className="grow">
             <span className="setting-title">iPhone (Safari)</span>
@@ -153,6 +159,7 @@ export function SettingsScreen() {
           </span>
         </div>
       </div>
+      </section>
     </div>
   );
 }

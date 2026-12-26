@@ -16,7 +16,7 @@ export function ExerciseVideos({ nameEn }: { nameEn: string }) {
 
   const links = [...exerciseVideoLinks(nameEn), ...extra];
   return (
-    <div className="video-row">
+    <div className="videos">
       {links.map((l) => (
         <a key={l.url} className="btn" href={l.url} target="_blank" rel="noopener noreferrer">
           {l.source === 'youtube' ? <CirclePlay size={18} /> : <ExternalLink size={16} />}
@@ -30,9 +30,9 @@ export function ExerciseVideos({ nameEn }: { nameEn: string }) {
 export function SwimVideos({ videos }: { videos?: VideoSearch[] }) {
   if (!videos?.length) return null;
   return (
-    <div className="video-row inline">
+    <div className="videos compact">
       {videos.map((v) => (
-        <a key={v.query} className="btn btn-sm" href={youtubeSearchUrl(v.query)} target="_blank" rel="noopener noreferrer">
+        <a key={v.query} className="btn" href={youtubeSearchUrl(v.query)} target="_blank" rel="noopener noreferrer">
           <CirclePlay size={16} /> {v.label}
         </a>
       ))}

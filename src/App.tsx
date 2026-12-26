@@ -1,41 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarDays, ChartLine, Dumbbell, Settings, type LucideIcon } from 'lucide-react';
-import { StoreProvider, useStore } from './store';
+import { ChartNoAxesColumn, Dumbbell, LayoutGrid, type LucideIcon } from 'lucide-react';
+import { StoreProvider } from './store';
 import { TodayScreen } from './screens/TodayScreen';
 import { GymScreen } from './screens/GymScreen';
 import { SwimScreen } from './screens/SwimScreen';
 import { ProgressScreen } from './screens/ProgressScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { unlockAudio } from './lib/feedback';
-import { isAdaptationWeek, isDeloadWeek } from './lib/progression';
 
 type Tab = 'today' | 'progress' | 'settings';
-type Mode = { kind: 'gym'; sessionId: string } | { kind: 'swim'; sessionId: string } | null;
+type Mode = { kind: 'gym' | 'swim'; sessionId: string; start: boolean } | null;
 
 const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
-  { id: 'today', label: 'Hoy', icon: CalendarDays },
-  { id: 'progress', label: 'Progreso', icon: ChartLine },
-  { id: 'settings', label: 'Ajustes', icon: Settings },
+  { id: 'today', label: 'Hoy', icon: Dumbbell },
+  { id: 'progress', label: 'Progreso', icon: ChartNoAxesColumn },
+  { id: 'settings', label: 'Ajustes', icon: LayoutGrid },
 ];
-
-function AppBar() {
-  const { week } = useStore();
-  const phase = isAdaptationWeek(week) ? 'Adaptación' : isDeloadWeek(week) ? 'Descarga' : null;
-  return (
-    <header className="appbar">
-      <div className="brand">
-        <span className="brand-mark" aria-hidden>
-          <Dumbbell size={18} strokeWidth={2.25} />
-        </span>
-        Mi Rutina
-      </div>
-      <span className={`pill ${phase ? 'pill-warning' : 'pill-primary'}`}>
-        Semana {week}
-        {phase ? ` · ${phase}` : ''}
-      </span>
-    </header>
-  );
-}
 
 function Shell() {
   const [tab, setTab] = useState<Tab>('today');
@@ -64,15 +44,14 @@ function Shell() {
     else setMode(null);
   }, []);
 
-  if (mode?.kind === 'gym') return <GymScreen sessionId={mode.sessionId} onExit={close} />;
-  if (mode?.kind === 'swim') return <SwimScreen sessionId={mode.sessionId} onExit={close} />;
+  if (mode?.kind === 'gym') return <GymScreen sessionId={mode.sessionId} start={mode.start} onExit={close} />;
+  if (mode?.kind === 'swim') return <SwimScreen sessionId={mode.sessionId} start={mode.start} onExit={close} />;
 
   return (
     <div className="app">
       <main className="page">
-        <AppBar />
         {tab === 'today' && (
-          <TodayScreen onStartGym={(sessionId) => open({ kind: 'gym', sessionId })} onStartSwim={(sessionId) => open({ kind: 'swim', sessionId })} />
+          <TodayScreen onGym={(sessionId, start) => open({ kind: 'gym', sessionId, start })} onSwim={(sessionId, start) => open({ kind: 'swim', sessionId, start })} />
         )}
         {tab === 'progress' && <ProgressScreen />}
         {tab === 'settings' && <SettingsScreen />}
@@ -80,9 +59,8 @@ function Shell() {
       <nav className="tabbar" aria-label="Secciones">
         <div className="tabbar-inner">
           {TABS.map(({ id, label, icon: Icon }) => (
-            <button key={id} className={`tab ${tab === id ? 'active' : ''}`} onClick={() => setTab(id)} aria-current={tab === id ? 'page' : undefined}>
-              <Icon size={22} strokeWidth={tab === id ? 2.25 : 1.75} aria-hidden />
-              {label}
+            <button key={id} className={`tab ${tab === id ? 'active' : ''}`} onClick={() => setTab(id)} aria-label={label} aria-current={tab === id ? 'page' : undefined}>
+              <Icon size={27} strokeWidth={tab === id ? 2.3 : 1.9} aria-hidden />
             </button>
           ))}
         </div>

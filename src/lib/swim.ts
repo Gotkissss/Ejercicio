@@ -55,6 +55,12 @@ export function expandSwim(session: SwimSession): SwimStep[] {
   return steps;
 }
 
+/** Minutos (redondeados) de cada bloque, en orden. */
+export function blockMinutes(session: SwimSession): number[] {
+  const steps = expandSwim(session);
+  return session.blocks.map((_, i) => Math.round(totalSwimSec(steps.filter((s) => s.blockIndex === i)) / 60));
+}
+
 export function totalSwimSec(steps: SwimStep[]): number {
   return steps.reduce((acc, s) => acc + s.durationSec, 0);
 }
