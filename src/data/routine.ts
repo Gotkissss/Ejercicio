@@ -227,6 +227,71 @@ const cableCrunch: Exercise = {
   commonMistakes: ['Sentarse sobre los talones moviendo la cadera.', 'Jalar con los brazos en vez de con el abdomen.'],
 };
 
+const inclinePress: Exercise = {
+  id: 'incline-dumbbell-press',
+  nameEs: 'Press inclinado con mancuernas',
+  nameEn: 'Incline Dumbbell Press',
+  muscles: ['chest', 'shoulders'],
+  sets: 3,
+  reps: { min: 8, max: 12 },
+  restSec: 120,
+  progression: 'upper',
+  instructions: [
+    'Banco a 30°.',
+    'Igual que el press plano: omóplatos juntos, codos a ~45°.',
+    'Enfoque en la parte alta del pecho.',
+  ],
+  commonMistakes: ['Banco demasiado inclinado (se vuelve press de hombro).', 'Rebotar en el pecho.'],
+};
+
+const hammerCurl: Exercise = {
+  id: 'dumbbell-hammer-curl',
+  nameEs: 'Curl martillo',
+  nameEn: 'Dumbbell Hammer Curl',
+  muscles: ['biceps'],
+  sets: 3,
+  reps: { min: 10, max: 12 },
+  restSec: 60,
+  progression: 'upper',
+  instructions: ['Palmas enfrentadas (agarre neutro).', 'Codos pegados.', 'Sube sin balanceo y baja controlado.'],
+  commonMistakes: ['Balanceo del cuerpo.', 'Girar las muñecas.'],
+};
+
+const seatedRow: Exercise = {
+  id: 'seated-cable-row',
+  nameEs: 'Remo en polea sentado',
+  nameEn: 'Seated Cable Row',
+  muscles: ['back'],
+  sets: 3,
+  reps: { min: 10, max: 12 },
+  restSec: 90,
+  tempo: 'Jalar en 1 s, 1 s de pausa, regresar en 2–3 s',
+  progression: 'upper',
+  instructions: [
+    'Polea baja, sentado en el suelo o en el banco.',
+    'Jala la barra hacia el ombligo.',
+    'Junta los omóplatos al final y haz 1 s de pausa.',
+  ],
+  commonMistakes: ['Balancear el torso hacia atrás.', 'Encoger los hombros.'],
+};
+
+const rearDeltFly: Exercise = {
+  id: 'dumbbell-rear-delt-fly',
+  nameEs: 'Pájaros',
+  nameEn: 'Dumbbell Rear Delt Fly',
+  muscles: ['rear-delts'],
+  sets: 3,
+  reps: { min: 12, max: 15 },
+  restSec: 60,
+  progression: 'upper',
+  instructions: [
+    'Inclinado a ~45° o boca abajo en banco inclinado. Peso ligero.',
+    'Codos levemente flexionados.',
+    'Abre los brazos hacia los lados.',
+  ],
+  commonMistakes: ['Usar demasiado peso y balancear.', 'Juntar omóplatos en vez de abrir los brazos.'],
+};
+
 // ---------- Sesiones de gimnasio ----------
 
 export const GYM_SESSIONS: Record<string, GymSession> = {
@@ -336,22 +401,7 @@ export const GYM_SESSIONS: Record<string, GymSession> = {
         ],
         commonMistakes: ['Codos abiertos a 90° (estresa el hombro).', 'Despegar los glúteos del banco.'],
       },
-      {
-        id: 'incline-dumbbell-press',
-        nameEs: 'Press inclinado con mancuernas',
-        nameEn: 'Incline Dumbbell Press',
-        muscles: ['chest', 'shoulders'],
-        sets: 3,
-        reps: { min: 8, max: 12 },
-        restSec: 120,
-        progression: 'upper',
-        instructions: [
-          'Banco a 30°.',
-          'Igual que el press plano: omóplatos juntos, codos a ~45°.',
-          'Enfoque en la parte alta del pecho.',
-        ],
-        commonMistakes: ['Banco demasiado inclinado (se vuelve press de hombro).', 'Rebotar en el pecho.'],
-      },
+      inclinePress,
       {
         id: 'seated-dumbbell-shoulder-press',
         nameEs: 'Press de hombro sentado',
@@ -431,18 +481,7 @@ export const GYM_SESSIONS: Record<string, GymSession> = {
         ],
         commonMistakes: ['Abrir los codos hacia los lados.', 'Arquear la espalda baja.'],
       },
-      {
-        id: 'dumbbell-hammer-curl',
-        nameEs: 'Curl martillo',
-        nameEn: 'Dumbbell Hammer Curl',
-        muscles: ['biceps'],
-        sets: 3,
-        reps: { min: 10, max: 12 },
-        restSec: 60,
-        progression: 'upper',
-        instructions: ['Palmas enfrentadas (agarre neutro).', 'Codos pegados.', 'Sube sin balanceo y baja controlado.'],
-        commonMistakes: ['Balanceo del cuerpo.', 'Girar las muñecas.'],
-      },
+      hammerCurl,
       tricepPushdown({ min: 12, max: 15 }),
       lateralRaise(3),
     ],
@@ -485,39 +524,8 @@ export const GYM_SESSIONS: Record<string, GymSession> = {
         instructions: ['Rodilla y mano del mismo lado sobre el banco.', 'Espalda plana.', 'Jala la mancuerna hacia la cadera.'],
         commonMistakes: ['Girar el torso para subir el peso.', 'Jalar hacia el pecho en vez de hacia la cadera.'],
       },
-      {
-        id: 'seated-cable-row',
-        nameEs: 'Remo en polea sentado',
-        nameEn: 'Seated Cable Row',
-        muscles: ['back'],
-        sets: 3,
-        reps: { min: 10, max: 12 },
-        restSec: 90,
-        tempo: 'Jalar en 1 s, 1 s de pausa, regresar en 2–3 s',
-        progression: 'upper',
-        instructions: [
-          'Polea baja, sentado en el suelo o en el banco.',
-          'Jala la barra hacia el ombligo.',
-          'Junta los omóplatos al final y haz 1 s de pausa.',
-        ],
-        commonMistakes: ['Balancear el torso hacia atrás.', 'Encoger los hombros.'],
-      },
-      {
-        id: 'dumbbell-rear-delt-fly',
-        nameEs: 'Pájaros',
-        nameEn: 'Dumbbell Rear Delt Fly',
-        muscles: ['rear-delts'],
-        sets: 3,
-        reps: { min: 12, max: 15 },
-        restSec: 60,
-        progression: 'upper',
-        instructions: [
-          'Inclinado a ~45° o boca abajo en banco inclinado. Peso ligero.',
-          'Codos levemente flexionados.',
-          'Abre los brazos hacia los lados.',
-        ],
-        commonMistakes: ['Usar demasiado peso y balancear.', 'Juntar omóplatos en vez de abrir los brazos.'],
-      },
+      seatedRow,
+      rearDeltFly,
       {
         id: 'dumbbell-pullover',
         nameEs: 'Pullover con mancuerna',
@@ -612,6 +620,17 @@ export const GYM_SESSIONS: Record<string, GymSession> = {
       },
       cableCrunch,
     ],
+  },
+
+  // Sábado: segundo estímulo de la semana para pecho, espalda, hombro posterior y brazos.
+  // Sin piernas a propósito: descansan entre el viernes (Piernas B) y el lunes (Piernas A).
+  upper: {
+    id: 'upper',
+    title: 'Torso completo',
+    durationMin: 50,
+    supersets: [[3, 4]],
+    supersetRestSec: 75,
+    exercises: [{ ...inclinePress, warmup: STD_WARMUP }, seatedRow, rearDeltFly, hammerCurl, tricepPushdown({ min: 12, max: 15 })],
   },
 };
 
@@ -877,7 +896,7 @@ export const WEEK: DayPlan[] = [
   { weekday: 3, name: 'Miércoles', gym: 'arms', swim: 'intervals' },
   { weekday: 4, name: 'Jueves', gym: 'back' },
   { weekday: 5, name: 'Viernes', gym: 'legs-b', swim: 'technique-pyramid' },
-  { weekday: 6, name: 'Sábado', restNote: 'Descanso (caminar ligero opcional)' },
+  { weekday: 6, name: 'Sábado', gym: 'upper' },
   { weekday: 0, name: 'Domingo', restNote: 'Descanso (caminar ligero opcional)' },
 ];
 

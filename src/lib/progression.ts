@@ -1,4 +1,4 @@
-import { PROGRESSION, type Exercise } from '../data/routine';
+import { GYM_SESSIONS, PROGRESSION, type Exercise } from '../data/routine';
 import type { SetLog, WeightUnit, WorkoutLog } from './types';
 import { formatWeight } from './units';
 
@@ -76,7 +76,9 @@ export function suggest(exercise: Exercise, workouts: WorkoutLog[], unit: Weight
     };
   }
 
-  const expected = workSetsPlanned(exercise, last.workout.deload);
+  // Las series esperadas son las del día en que se hizo: un mismo ejercicio puede llevar 4 series un día y 3 otro.
+  const planned = GYM_SESSIONS[last.workout.sessionId]?.exercises.find((e) => e.id === exercise.id) ?? exercise;
+  const expected = workSetsPlanned(planned, last.workout.deload);
   const allTop = last.work.length >= expected && last.work.every((s) => (s.reps ?? 0) >= reps.max);
 
   if (exercise.bodyweight) {

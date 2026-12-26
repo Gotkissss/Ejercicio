@@ -58,6 +58,13 @@ describe('doble progresión', () => {
     expect(suggest(goblet, [w], 'kg').kind).toBe('same');
   });
 
+  it('usa las series del día en que se hizo (elevaciones: 4 el martes, 3 el miércoles)', () => {
+    const tuesday = GYM_SESSIONS['chest-shoulders'].exercises.find((e) => e.id === 'dumbbell-lateral-raise')!;
+    const top = { weightKg: 8, reps: 20 };
+    expect(suggest(tuesday, [workout(tuesday.id, [top, top, top], { sessionId: 'arms' })], 'kg').kind).toBe('increase');
+    expect(suggest(tuesday, [workout(tuesday.id, [top, top, top], { sessionId: 'chest-shoulders' })], 'kg').kind).toBe('same');
+  });
+
   it('las series de calentamiento no cuentan', () => {
     const w = workout(goblet.id, [
       { isWarmup: true, setIndex: 0, reps: 5, weightKg: 15 },
