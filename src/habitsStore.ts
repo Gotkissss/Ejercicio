@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import { api, ApiError } from './lib/api';
 import { addDays, applyPending, mondayOf, pendingKey, splitKey, withMark, type Habit, type HabitDays, type Pending } from './lib/habits';
 import { localDate } from './lib/units';
 
@@ -45,23 +46,6 @@ function set(patch: Partial<State>) {
   listeners.forEach((fn) => fn());
 }
 
-class ApiError extends Error {
-  constructor(
-    readonly http: number,
-    readonly code: string,
-    message: string,
-  ) {
-    super(message);
-  }
-}
-
-async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api/habits${path}`, { credentials: 'same-origin', cache: 'no-store', ...init });
-  const body = (await res.json().catch(() => ({}))) as { code?: string; error?: string };
-  if (!res.ok) throw new ApiError(res.status, body.code ?? '', body.error ?? 'No se pudo hablar con el servidor.');
-  return body as T;
-}
-
 function fail(e: unknown) {
   if (e instanceof ApiError) {
     const known = ['no-token', 'no-password', 'login'].includes(e.code);
@@ -79,7 +63,7 @@ function flush(): Promise<void> {
       const { date, id } = splitKey(key);
       let saved = true;
       try {
-        await api('', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date, id, done }) });
+        await api('/api/habits', 'PUT', { date, id, done });
       } catch (e) {
         // El hábito ya no existe en Notion: ese cambio no se podrá guardar nunca.
         if (!(e instanceof ApiError && (e.http === 404 || e.http === 400))) throw e;
@@ -107,7 +91,7 @@ export async function syncHabits(monday = watched) {
     const started = edits;
     const from = monday;
     const to = addDays(monday, 6);
-    const fresh = await api<{ habits: Habit[]; days: HabitDays }>(`?from=${from}&to=${to}`);
+    const fresh = await api<{ habits: Habit[]; days: HabitDays }>(`/api/habits?from=${from}&to=${to}`);
     if (edits !== started) return void syncHabits(watched);
     const oldest = addDays(localDate(), -KEEP_DAYS);
     const kept = Object.entries(state.days).filter(([d]) => (d < from || d > to) && (d >= oldest || d > localDate()));

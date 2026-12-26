@@ -1,30 +1,55 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ChartNoAxesColumn, CircleCheckBig, Dumbbell, LayoutGrid, type LucideIcon } from 'lucide-react';
+import { BriefcaseBusiness, ChartNoAxesColumn, CircleCheckBig, Dumbbell, LayoutGrid, type LucideIcon } from 'lucide-react';
 import { StoreProvider } from './store';
 import { TodayScreen } from './screens/TodayScreen';
 import { GymScreen } from './screens/GymScreen';
 import { SwimScreen } from './screens/SwimScreen';
 import { HabitsScreen } from './screens/HabitsScreen';
+import { TekrasScreen } from './screens/TekrasScreen';
 import { ProgressScreen } from './screens/ProgressScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { unlockAudio } from './lib/feedback';
 import { flushHabits } from './habitsStore';
+import { syncTekras, useTekras, useTekrasSync } from './tekrasStore';
+import { unseen } from './lib/tekras';
 
-type Tab = 'today' | 'habits' | 'progress' | 'settings';
+type Tab = 'today' | 'habits' | 'tekras' | 'progress' | 'settings';
 type Mode = { kind: 'gym' | 'swim'; sessionId: string; start: boolean } | null;
 
 const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: 'today', label: 'Entrenamiento', icon: Dumbbell },
   { id: 'habits', label: 'Hábitos', icon: CircleCheckBig },
+  { id: 'tekras', label: 'Tekras', icon: BriefcaseBusiness },
   { id: 'progress', label: 'Progreso', icon: ChartNoAxesColumn },
   { id: 'settings', label: 'Ajustes', icon: LayoutGrid },
 ];
 
+/** Al tocar un aviso con la app cerrada, se abre con ?ir=tekras. */
+function firstTab(): Tab {
+  if (new URLSearchParams(window.location.search).get('ir') !== 'tekras') return 'today';
+  window.history.replaceState(null, '', '/');
+  return 'tekras';
+}
+
 function Shell() {
-  const [tab, setTab] = useState<Tab>('today');
+  const [tab, setTab] = useState<Tab>(firstTab);
   const [mode, setMode] = useState<Mode>(null);
 
   useEffect(flushHabits, []);
+  useTekrasSync();
+  const work = useTekras();
+  const news = tab !== 'tekras' && unseen(work.tasks, work.seenAt).length > 0;
+
+  // Al tocar un aviso con la app ya abierta.
+  useEffect(() => {
+    const onMessage = (e: MessageEvent) => {
+      if (e.data?.ir !== 'tekras') return;
+      setTab('tekras');
+      void syncTekras(true);
+    };
+    navigator.serviceWorker?.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker?.removeEventListener('message', onMessage);
+  }, []);
 
   // Cada pantalla nueva empieza arriba.
   useEffect(() => {
@@ -59,14 +84,17 @@ function Shell() {
           <TodayScreen onGym={(sessionId, start) => open({ kind: 'gym', sessionId, start })} onSwim={(sessionId, start) => open({ kind: 'swim', sessionId, start })} />
         )}
         {tab === 'habits' && <HabitsScreen />}
+        {tab === 'tekras' && <TekrasScreen />}
         {tab === 'progress' && <ProgressScreen />}
         {tab === 'settings' && <SettingsScreen />}
       </main>
       <nav className="tabbar" aria-label="Secciones">
         <div className="tabbar-inner">
           {TABS.map(({ id, label, icon: Icon }) => (
-            <button key={id} className={`tab ${tab === id ? 'active' : ''}`} onClick={() => setTab(id)} aria-label={label} aria-current={tab === id ? 'page' : undefined}>
-              <Icon size={27} strokeWidth={tab === id ? 2.3 : 1.9} aria-hidden />
+            <button key={id} className={`tab ${tab === id ? 'active' : ''}`} onClick={() => setTab(id)} aria-label={id === 'tekras' && news ? `${label}: tareas nuevas` : label} aria-current={tab === id ? 'page' : undefined}>
+              <span className={id === 'tekras' && news ? 'has-news' : ''}>
+                <Icon size={27} strokeWidth={tab === id ? 2.3 : 1.9} aria-hidden />
+              </span>
             </button>
           ))}
         </div>

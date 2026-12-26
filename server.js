@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { Readable } from 'node:stream';
 import { createHabits } from './server/habits.js';
 import { createSession, loginPage } from './server/session.js';
+import { createTekras } from './server/tekras.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DIST = join(__dirname, 'dist');
@@ -21,6 +22,7 @@ const NOTION_TOKEN = process.env.NOTION_TOKEN || '';
 // Los hábitos leen y escriben en Notion: sin contraseña no se activan, para que
 // nadie con el enlace pueda tocarlos. HABITS_OPEN=1 es solo para probar en local.
 const HABITS_ALLOWED = AUTH_ENABLED || process.env.HABITS_OPEN === '1';
+const tekras = createTekras({ panelUrl: (process.env.PANEL_URL || 'https://avances.tekras.net').replace(/\/+$/, ''), notionToken: NOTION_TOKEN });
 const habits = NOTION_TOKEN ? createHabits({ token: NOTION_TOKEN, databaseId: process.env.NOTION_HABITS_DB }) : null;
 
 const app = express();
@@ -69,10 +71,10 @@ app.use('/api/habits', express.json({ limit: '4kb' }), (_req, res, next) => {
 });
 const answer = (fn) => async (req, res) => {
   try {
-    res.json(await fn(req));
+    res.json(await fn(req, res));
   } catch (err) {
-    if (!err.status) console.error('[habits]', err);
-    res.status(err.status || 500).json({ error: err.status ? err.message : 'Error inesperado.' });
+    if (!err.status) console.error('[api]', err);
+    res.status(err.status || 500).json({ code: err.code, error: err.status ? err.message : 'Error inesperado.' });
   }
 };
 app.get('/api/habits', answer((req) => habits.read(req.query.from, req.query.to)));
@@ -84,6 +86,49 @@ app.put(
     return { ok: true };
   }),
 );
+
+// Trabajo (panel de avance de Tekras). La app se vincula una vez con la clave del panel.
+const PASS = 'mi_tekras';
+const passCookie = (req, value, days) => `${PASS}=${value}; Path=/api/tekras; Max-Age=${days * 86400}; HttpOnly; SameSite=Lax${req.secure ? '; Secure' : ''}`;
+const passOf = (req) => (req.headers.cookie || '').match(/(?:^|;\s*)mi_tekras=([\w.-]+)/)?.[1] ?? null;
+app.use('/api/tekras', express.json({ limit: '8kb' }), (_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  if (!HABITS_ALLOWED) return res.status(503).json({ code: 'no-password', error: 'Faltan APP_USER y APP_PASSWORD en el servidor.' });
+  next();
+});
+app.get(
+  '/api/tekras',
+  answer(async (req, res) => {
+    if (!passOf(req)) return { linked: false };
+    try {
+      return await tekras.read(passOf(req), req.query.refresh === '1');
+    } catch (err) {
+      if (err.code !== 'unlinked') throw err;
+      res.append('Set-Cookie', passCookie(req, '', 0));
+      return { linked: false };
+    }
+  }),
+);
+app.post(
+  '/api/tekras/link',
+  answer(async (req, res) => {
+    const pass = await tekras.link(req.body?.key);
+    res.append('Set-Cookie', passCookie(req, pass, 400));
+    return tekras.read(pass);
+  }),
+);
+app.post(
+  '/api/tekras/unlink',
+  answer(async (req, res) => {
+    const endpoint = req.body?.endpoint;
+    if (endpoint && passOf(req)) await tekras.push(passOf(req), 'remove', { endpoint }).catch(() => {});
+    res.append('Set-Cookie', passCookie(req, '', 0));
+    return { linked: false };
+  }),
+);
+app.put('/api/tekras/task', answer((req) => tekras.setDone(passOf(req), req.body?.id, req.body?.done)));
+app.post('/api/tekras/shift', answer((req) => tekras.shift(passOf(req), req.body?.action)));
+app.post('/api/tekras/push/:action(save|prefs|remove|test)', answer((req) => tekras.push(passOf(req), req.params.action, req.body ?? {})));
 
 // Proxy opcional a MuscleWiki: el cliente pide /api/musclewiki/search?q=...
 // y el servidor agrega el header X-API-Key. Solo existe si hay llave.

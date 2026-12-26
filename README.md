@@ -44,6 +44,17 @@ Para probar en local: copia `.env.example` a `.env`, rellena `NOTION_TOKEN` y `H
 
 El código está en `server/habits.js` (Notion), `src/habitsStore.ts` (sincronización) y `src/screens/HabitsScreen.tsx`. Los íconos y colores, en `src/data/habitLooks.ts`.
 
+## Tekras (panel de avance)
+
+La sección **Tekras** muestra tus tareas de trabajo y tu jornada desde `avances.tekras.net`, y avisa en el teléfono cuando tu jefe te asigna una tarea.
+
+- **Vincular:** escribe tu clave del panel (la tuya, no la de tu jefe) una vez por dispositivo.
+- **Completar una tarea** la marca en Notion; **iniciar jornada** la registra en el panel. En los dos casos tu jefe recibe su aviso de siempre.
+- **Avisos:** en iPhone requieren iOS 16.4 o más y la app en la pantalla de inicio. Se activan y se prueban desde la misma sección.
+- **Opcional:** `PANEL_URL` cambia la dirección del panel (por defecto, `https://avances.tekras.net`). Usa el mismo `NOTION_TOKEN` de los hábitos.
+
+El código está en `server/tekras.js`, `src/tekrasStore.ts`, `src/lib/push.ts` y `src/screens/TekrasScreen.tsx`; los avisos se reciben en `sw/sw.js`.
+
 ## Subir a GitHub
 
 Repositorio: <https://github.com/Gotkissss/Ejercicio>. En la carpeta del proyecto, la primera vez:

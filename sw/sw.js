@@ -21,6 +21,40 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// Avisos: llegan aunque la app esté cerrada. iOS exige mostrar siempre una notificación.
+self.addEventListener('push', (event) => {
+  let msg = {};
+  try {
+    msg = event.data.json();
+  } catch {
+    /* sin contenido: se muestra un aviso genérico */
+  }
+  event.waitUntil(
+    self.registration
+      .showNotification(msg.title || 'Mi Rutina', {
+        body: msg.body || 'Tienes novedades en Tekras.',
+        tag: msg.tag,
+        icon: '/icons/icon-192.png',
+        lang: 'es',
+      })
+      .then(() => self.registration.getNotifications())
+      .then((all) => self.navigator.setAppBadge?.(all.length))
+      .catch(() => {}),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (windows) => {
+      const open = windows[0];
+      if (!open) return self.clients.openWindow('/?ir=tekras');
+      open.postMessage({ ir: 'tekras' });
+      return open.focus();
+    }),
+  );
+});
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
