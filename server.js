@@ -7,6 +7,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Readable } from 'node:stream';
+import { createHabits } from './server/habits.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DIST = join(__dirname, 'dist');
@@ -16,6 +17,11 @@ const APP_PASSWORD = process.env.APP_PASSWORD || '';
 const AUTH_ENABLED = Boolean(APP_USER && APP_PASSWORD);
 const MUSCLEWIKI_API_KEY = process.env.MUSCLEWIKI_API_KEY || '';
 const MUSCLEWIKI_BASE = 'https://api.musclewiki.com';
+const NOTION_TOKEN = process.env.NOTION_TOKEN || '';
+// Los hábitos leen y escriben en Notion: sin contraseña no se activan, para que
+// nadie con el enlace pueda tocarlos. HABITS_OPEN=1 es solo para probar en local.
+const HABITS_ALLOWED = AUTH_ENABLED || process.env.HABITS_OPEN === '1';
+const habits = NOTION_TOKEN ? createHabits({ token: NOTION_TOKEN, databaseId: process.env.NOTION_HABITS_DB }) : null;
 
 const app = express();
 app.disable('x-powered-by');
@@ -54,6 +60,31 @@ app.get('/api/config', (_req, res) => {
   res.set('Cache-Control', 'no-store');
   res.json({ musclewiki: Boolean(MUSCLEWIKI_API_KEY) });
 });
+
+// Hábitos (Notion). GET devuelve los hábitos y los días; PUT marca o desmarca uno.
+app.use('/api/habits', express.json({ limit: '4kb' }), (_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  if (!habits) return res.status(503).json({ code: 'no-token', error: 'Falta NOTION_TOKEN en el servidor.' });
+  if (!HABITS_ALLOWED) return res.status(503).json({ code: 'no-password', error: 'Faltan APP_USER y APP_PASSWORD en el servidor.' });
+  next();
+});
+const answer = (fn) => async (req, res) => {
+  try {
+    res.json(await fn(req));
+  } catch (err) {
+    if (!err.status) console.error('[habits]', err);
+    res.status(err.status || 500).json({ error: err.status ? err.message : 'Error inesperado.' });
+  }
+};
+app.get('/api/habits', answer((req) => habits.read(req.query.from, req.query.to)));
+app.put(
+  '/api/habits',
+  answer(async (req) => {
+    const { date, id, done } = req.body ?? {};
+    await habits.set(date, id, done);
+    return { ok: true };
+  }),
+);
 
 // Proxy opcional a MuscleWiki: el cliente pide /api/musclewiki/search?q=...
 // y el servidor agrega el header X-API-Key. Solo existe si hay llave.
@@ -122,4 +153,8 @@ app.listen(PORT, '0.0.0.0', () => {
   console.log(`Mi Rutina escuchando en el puerto ${PORT}`);
   console.log(`Basic Auth: ${AUTH_ENABLED ? 'activado' : 'desactivado (APP_USER/APP_PASSWORD no definidos)'}`);
   console.log(`MuscleWiki API: ${MUSCLEWIKI_API_KEY ? 'activada' : 'desactivada'}`);
+  console.log(`Hábitos (Notion): ${!habits ? 'desactivados (falta NOTION_TOKEN)' : HABITS_ALLOWED ? 'activados' : 'bloqueados (faltan APP_USER y APP_PASSWORD)'}`);
+  // Deja listo lo que tarda (encontrar la base y leer la lista) antes de la primera visita.
+  const today = new Date().toISOString().slice(0, 10);
+  if (HABITS_ALLOWED) habits?.read(today, today).catch((err) => console.error('[habits]', err.message));
 });

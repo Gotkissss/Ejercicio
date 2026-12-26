@@ -138,7 +138,7 @@ export function SettingsScreen() {
           <Callout tone={msg.tone}>{msg.text}</Callout>
         </div>
       )}
-      <p className="small muted">Todo se guarda solo en este dispositivo. Exporta un respaldo de vez en cuando.</p>
+      <p className="small muted">Tus entrenamientos se guardan solo en este dispositivo: exporta un respaldo de vez en cuando. Los hábitos se guardan en Notion.</p>
 
       </section>
       <section className="stack-sm">

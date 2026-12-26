@@ -1447,6 +1447,250 @@ button.ex-card {
   margin-top: 6px;
 }
 
+/* ---------- Hábitos ---------- */
+.habits-empty {
+  padding: 96px 24px;
+  text-wrap: balance;
+}
+.habits-note,
+.habits-sync {
+  margin-top: 14px;
+}
+.habits-sync {
+  appearance: none;
+  border: 0;
+  width: 100%;
+  font: inherit;
+  font-size: 0.92rem;
+  text-align: left;
+  color: var(--soft);
+  background: var(--card);
+  border-radius: 16px;
+  min-height: 48px;
+  padding: 8px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+.habits-sync svg {
+  color: var(--muted);
+  flex: none;
+}
+.habits-retry {
+  color: var(--text);
+  font-weight: 500;
+}
+.habit-days {
+  margin-top: 20px;
+}
+.day:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+/* Cuánto del día se cumplió */
+.day-fill {
+  width: 26px;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--card-2);
+  overflow: hidden;
+}
+.day-fill i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--r1), var(--r2), var(--r3));
+}
+/* Más compacto que el aro de entrenar: aquí lo principal es la lista */
+.habit-ring {
+  --size: 118px;
+  padding: 46px 0 40px;
+}
+.habit-ring .ring::before {
+  inset: -22%;
+}
+.habit-ring .ring::after {
+  inset: -48%;
+}
+.habit-count {
+  font-size: 2.3rem;
+  font-weight: 600;
+  line-height: 1.05;
+}
+.habit-count span {
+  font-size: 1.05rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+.habit-ring .ring-line {
+  transition: stroke-dashoffset 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.habit-cards {
+  position: relative; /* por encima del halo del aro */
+}
+
+/* Tarjeta de un hábito: carbón mientras falta, de su color cuando está hecho */
+.habit-card {
+  appearance: none;
+  border: 0;
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: var(--card);
+  border-radius: 20px;
+  padding: 12px 16px 12px 12px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background 0.22s,
+    color 0.22s,
+    transform 0.12s;
+}
+.habit-card:active {
+  transform: scale(0.98);
+}
+.habit-icon {
+  width: 50px;
+  height: 50px;
+  flex: none;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  color: var(--c);
+  background: color-mix(in srgb, var(--c) 14%, transparent);
+}
+.habit-detail {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-top: 2px;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.habit-detail::first-letter {
+  text-transform: uppercase;
+}
+.habit-check {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid #55555b;
+  display: grid;
+  place-items: center;
+}
+.habit-card[aria-pressed='true'] {
+  background: var(--c);
+  color: var(--ink);
+}
+.habit-card[aria-pressed='true'] .habit-icon {
+  color: var(--ink);
+  background: rgb(0 0 0 / 0.1);
+}
+.habit-card[aria-pressed='true'] .habit-detail {
+  color: rgb(0 0 0 / 0.72);
+}
+.habit-card[aria-pressed='true'] .habit-check {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--c);
+}
+
+/* Cuadrícula de la semana */
+.week-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 22px 0 16px;
+}
+.week-card {
+  background: var(--card);
+  border-radius: 24px;
+  padding: 0 14px 18px;
+}
+.week-days,
+.week-cells {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+.week-days {
+  position: sticky;
+  top: var(--safe-t);
+  z-index: 2;
+  margin: 0 -14px;
+  padding: 14px 14px 10px;
+  border-radius: 24px 24px 0 0;
+  background: var(--card);
+  font-size: 0.78rem;
+  text-align: center;
+  color: var(--muted);
+}
+.week-days .is-today {
+  color: var(--text);
+  font-weight: 600;
+}
+.week-habit + .week-habit {
+  margin-top: 18px;
+}
+.week-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-size: 0.92rem;
+}
+.week-head svg {
+  color: var(--c);
+  flex: none;
+}
+.week-head .reached {
+  color: var(--c);
+  font-weight: 600;
+}
+.cell {
+  appearance: none;
+  border: 1.5px solid transparent;
+  padding: 0;
+  aspect-ratio: 1;
+  max-height: 56px;
+  width: 100%;
+  border-radius: 12px;
+  background: var(--card-2);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background 0.18s,
+    transform 0.12s;
+}
+.cell:active {
+  transform: scale(0.92);
+}
+.cell.is-today {
+  background:
+    linear-gradient(var(--card), var(--card)) padding-box,
+    linear-gradient(135deg, var(--r1), var(--r2), var(--r3), var(--r4)) border-box;
+}
+.cell[aria-pressed='true'] {
+  background: var(--c);
+}
+.cell:disabled {
+  background: none;
+  border-color: var(--line);
+  cursor: default;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

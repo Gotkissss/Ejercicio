@@ -4,7 +4,8 @@ App web personal (PWA) para seguir la rutina de gimnasio y natación, con tempor
 
 - **Frontend:** Vite + React + TypeScript (CSS simple, sin librerías de UI).
 - **Servidor:** Express mínimo (`server.js`) que sirve el build y, opcionalmente, exige usuario y contraseña.
-- **Datos:** solo en tu dispositivo (IndexedDB, con respaldo en localStorage). Exportar/Importar en JSON desde **Ajustes**.
+- **Entrenamientos:** solo en tu dispositivo (IndexedDB, con respaldo en localStorage). Exportar/Importar en JSON desde **Ajustes**.
+- **Hábitos:** en tu Habit Tracker de Notion, a través del servidor. El teléfono guarda una copia para usarlos sin internet.
 
 ## Uso local
 
@@ -27,6 +28,21 @@ Todo está en **`src/data/routine.ts`**: ejercicios, series, reps, descansos (en
 - Natación: un bloque es una lista de `interval` y `repeat`; los `repeat` se expanden solos (p. ej. 8 × 30 s/30 s).
 
 Después de editar, ejecuta `npm test` para comprobar que todo cuadra (por ejemplo, que cada sesión de natación siga sumando ~90 min).
+
+## Hábitos (Notion)
+
+La sección **Hábitos** lee y escribe en tu Habit Tracker; no hay que tocar código para cambiarlos:
+
+- **Cada casilla** de la base de datos es un hábito (menos la llamada "Checkbox"). Si agregas, renombras o borras una, la app se actualiza sola en un minuto o al abrirla.
+- **La lista "Habit List"** de la página da el ícono, la descripción y el orden. El nombre debe coincidir con la casilla: `🏋️ Ejercicio: entrenar 4-5 veces por semana.`
+- **Meta semanal:** si la descripción dice "N veces por semana", la meta es N; si no, 7.
+- **Días:** si falta la fila de un día, se crea al marcar el primer hábito.
+
+Para activarla, define `NOTION_TOKEN` (el token de tu integración de Notion, conectada a la página) junto con `APP_USER` y `APP_PASSWORD`. Sin contraseña la sección queda bloqueada, para que nadie con el enlace pueda cambiar tu Notion.
+
+Para probar en local: copia `.env.example` a `.env`, rellena `NOTION_TOKEN` y `HABITS_OPEN=1`, ejecuta `node --env-file=.env server.js` y, en otra terminal, `npm run dev`.
+
+El código está en `server/habits.js` (Notion), `src/habitsStore.ts` (sincronización) y `src/screens/HabitsScreen.tsx`. Los íconos y colores, en `src/data/habitLooks.ts`.
 
 ## Subir a GitHub
 
@@ -51,7 +67,9 @@ Para subir cambios después: `git add .`, `git commit -m "lo que cambiaste"` y `
    - `APP_USER` = el usuario que quieras
    - `APP_PASSWORD` = una contraseña larga
 
-   Railway vuelve a desplegar solo. Si faltan estas variables, la app queda abierta a cualquiera con el enlace.
+   - `NOTION_TOKEN` = el token de tu integración de Notion (para la sección Hábitos)
+
+   Railway vuelve a desplegar solo. Sin usuario y contraseña la app queda abierta a cualquiera con el enlace, y los hábitos no se activan.
 4. **Dominio público:** pestaña **Settings** → **Networking** → **Generate Domain**. Obtendrás algo como `https://mi-rutina-production.up.railway.app`.
 5. Cada `git push` a `main` vuelve a desplegar automáticamente.
 

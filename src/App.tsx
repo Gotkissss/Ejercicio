@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ChartNoAxesColumn, Dumbbell, LayoutGrid, type LucideIcon } from 'lucide-react';
+import { ChartNoAxesColumn, CircleCheckBig, Dumbbell, LayoutGrid, type LucideIcon } from 'lucide-react';
 import { StoreProvider } from './store';
 import { TodayScreen } from './screens/TodayScreen';
 import { GymScreen } from './screens/GymScreen';
 import { SwimScreen } from './screens/SwimScreen';
+import { HabitsScreen } from './screens/HabitsScreen';
 import { ProgressScreen } from './screens/ProgressScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { unlockAudio } from './lib/feedback';
+import { flushHabits } from './habitsStore';
 
-type Tab = 'today' | 'progress' | 'settings';
+type Tab = 'today' | 'habits' | 'progress' | 'settings';
 type Mode = { kind: 'gym' | 'swim'; sessionId: string; start: boolean } | null;
 
 const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
-  { id: 'today', label: 'Hoy', icon: Dumbbell },
+  { id: 'today', label: 'Entrenamiento', icon: Dumbbell },
+  { id: 'habits', label: 'Hábitos', icon: CircleCheckBig },
   { id: 'progress', label: 'Progreso', icon: ChartNoAxesColumn },
   { id: 'settings', label: 'Ajustes', icon: LayoutGrid },
 ];
@@ -20,6 +23,8 @@ const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
 function Shell() {
   const [tab, setTab] = useState<Tab>('today');
   const [mode, setMode] = useState<Mode>(null);
+
+  useEffect(flushHabits, []);
 
   // Cada pantalla nueva empieza arriba.
   useEffect(() => {
@@ -53,6 +58,7 @@ function Shell() {
         {tab === 'today' && (
           <TodayScreen onGym={(sessionId, start) => open({ kind: 'gym', sessionId, start })} onSwim={(sessionId, start) => open({ kind: 'swim', sessionId, start })} />
         )}
+        {tab === 'habits' && <HabitsScreen />}
         {tab === 'progress' && <ProgressScreen />}
         {tab === 'settings' && <SettingsScreen />}
       </main>
