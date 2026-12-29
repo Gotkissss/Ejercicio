@@ -3,10 +3,18 @@ import { Camera, MonitorUp, X, ZoomIn } from 'lucide-react';
 import { ask, send, useRemote } from '../../remoteStore';
 import { run } from './tools';
 
+/** Dónde está el mouse: pantalla y fracción de su ancho y alto. */
+interface Cursor {
+  screen: number;
+  x: number;
+  y: number;
+}
 interface Shot {
   w: number;
   h: number;
   screens: number;
+  /** Falta si Control PC es de una versión anterior. */
+  cur?: Cursor;
 }
 const toBlob = (extra: Uint8Array<ArrayBuffer>) => new Blob([extra], { type: 'image/jpeg' });
 
@@ -18,6 +26,18 @@ export function ScreenPanel() {
   const [error, setError] = useState('');
   const [photo, setPhoto] = useState<File | null>(null);
   const [taking, setTaking] = useState(false);
+  const [cursor, setCursor] = useState<Cursor | null>(null);
+  const moved = useRef(0);
+  const box = useRef<HTMLDivElement>(null);
+
+  // El touchpad responde con la posición al instante; la imagen llega después.
+  const onMove = (c: Cursor) => {
+    moved.current = Date.now();
+    setCursor(c);
+    setScreen(c.screen); // si pasa al otro monitor, la imagen lo sigue
+    const b = box.current;
+    if (b) b.scrollTo(c.x * b.scrollWidth - b.clientWidth / 2, c.y * b.scrollHeight - b.clientHeight / 2);
+  };
 
   // Una imagen detrás de otra: la siguiente se pide cuando llega la anterior, así no se atrasa.
   useEffect(() => {
@@ -33,6 +53,9 @@ export function ScreenPanel() {
         const old = url;
         url = URL.createObjectURL(toBlob(extra));
         setLive({ ...data, url });
+        const moving = Date.now() - moved.current < 1500;
+        if (data.cur && !moving) setCursor(data.cur);
+        if (moving) pause = 60;
         setError('');
         if (old) window.setTimeout(() => URL.revokeObjectURL(old), 1000);
       } catch (e) {
@@ -66,8 +89,8 @@ export function ScreenPanel() {
   return (
     <>
       <section className="stack-sm">
-        <div className="pc-screen" style={{ aspectRatio: live ? `${live.w} / ${live.h}` : '16 / 9' }}>
-          {live ? <TapImage url={live.url} zoom={zoom} screen={screen} /> : <p className="muted">{error || 'Cargando la pantalla…'}</p>}
+        <div ref={box} className="pc-screen" style={{ aspectRatio: live ? `${live.w} / ${live.h}` : '16 / 9' }}>
+          {live ? <TapImage url={live.url} zoom={zoom} screen={screen} cursor={cursor} /> : <p className="muted">{error || 'Cargando la pantalla…'}</p>}
         </div>
         {live && error && (
           <p className="small muted center" role="status">
@@ -92,7 +115,7 @@ export function ScreenPanel() {
         </div>
         <p className="small muted center">Toca la imagen para hacer clic ahí. Mantén presionado para clic derecho.</p>
       </section>
-      <Touchpad />
+      <Touchpad onMove={onMove} />
       <Keyboard />
       {photo && <Photo file={photo} onClose={() => setPhoto(null)} />}
     </>
@@ -100,7 +123,7 @@ export function ScreenPanel() {
 }
 
 /** Pantalla en vivo: tocar hace clic en ese punto; con zoom se arrastra para moverse. */
-function TapImage({ url, zoom, screen }: { url: string; zoom: number; screen: number }) {
+function TapImage({ url, zoom, screen, cursor }: { url: string; zoom: number; screen: number; cursor: Cursor | null }) {
   const held = useRef(0);
   const long = useRef(false);
   const at = (e: { clientX: number; clientY: number; currentTarget: Element }) => {
@@ -121,23 +144,29 @@ function TapImage({ url, zoom, screen }: { url: string; zoom: number; screen: nu
     if (!long.current) send('tap', { ...at(e), b: 'left', n: 1 });
   };
   return (
-    <img
-      src={url}
-      alt="Pantalla de tu compu"
-      draggable={false}
-      style={{ width: `${zoom * 100}%` }}
-      onPointerDown={down}
-      onPointerUp={stop}
-      onPointerCancel={stop}
-      onPointerLeave={stop}
-      onClick={click}
-      onContextMenu={(e) => e.preventDefault()}
-    />
+    <div className="pc-view" style={{ width: `${zoom * 100}%` }}>
+      <img
+        src={url}
+        alt="Pantalla de tu compu"
+        draggable={false}
+        onPointerDown={down}
+        onPointerUp={stop}
+        onPointerCancel={stop}
+        onPointerLeave={stop}
+        onClick={click}
+        onContextMenu={(e) => e.preventDefault()}
+      />
+      {cursor?.screen === screen && (
+        <svg className="pc-cursor" style={{ left: `${cursor.x * 100}%`, top: `${cursor.y * 100}%` }} viewBox="0 0 24 34" aria-hidden>
+          <path d="M1.5 1.5v25l6.2-5.6 4 9.6 4.6-1.9-4-9.5h8.4z" />
+        </svg>
+      )}
+    </div>
   );
 }
 
 /** Un dedo mueve, tocar hace clic, dos dedos desplazan, tocar con dos es clic derecho; tocar y arrastrar mantiene el clic. */
-function Touchpad() {
+function Touchpad({ onMove }: { onMove: (c: Cursor) => void }) {
   const s = useRef({ points: new Map<number, { x: number; y: number }>(), dx: 0, dy: 0, wheel: 0, moved: 0, most: 0, start: 0, tapped: 0, drag: false, timer: 0 });
   const [drag, setDrag] = useState(false);
 
@@ -145,7 +174,7 @@ function Touchpad() {
     const t = s.current;
     t.timer = 0;
     const [x, y, d] = [Math.trunc(t.dx), Math.trunc(t.dy), Math.trunc(t.wheel)];
-    if (x || y) send('move', { x, y });
+    if (x || y) ask<Cursor | null>('move', { x, y }, 3000).then(({ data }) => data && onMove(data), () => {});
     if (d) send('scroll', { d });
     t.dx -= x;
     t.dy -= y;

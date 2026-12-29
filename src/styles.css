@@ -2295,7 +2295,7 @@ button.ex-card {
 }
 .pc-screen {
   background: var(--card);
-  border-radius: 16px;
+  margin: 0 -18px; /* de orilla a orilla */
   overflow: auto;
   overscroll-behavior: contain;
   display: grid;
@@ -2305,9 +2305,27 @@ button.ex-card {
   text-align: center;
   padding: 0 24px;
 }
+.pc-view {
+  position: relative;
+}
+.pc-cursor {
+  position: absolute;
+  width: 26px;
+  margin: -1px 0 0 -1px;
+  overflow: visible;
+  fill: #fff;
+  stroke: #0a0a0a;
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 5px var(--r2)) drop-shadow(0 0 12px var(--r2));
+  pointer-events: none;
+  transition:
+    left 70ms linear,
+    top 70ms linear;
+}
 .pc-screen img {
   display: block;
-  max-width: none;
+  width: 100%;
   cursor: crosshair;
   user-select: none;
   -webkit-user-select: none;
