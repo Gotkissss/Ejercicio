@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BriefcaseBusiness, CalendarClock, ChartNoAxesColumn, CircleCheckBig, Dumbbell, LayoutGrid, type LucideIcon } from 'lucide-react';
+import { BriefcaseBusiness, CalendarClock, ChartNoAxesColumn, CircleCheckBig, Dumbbell, LayoutGrid, MonitorSmartphone, type LucideIcon } from 'lucide-react';
 import { StoreProvider } from './store';
 import { TodayScreen } from './screens/TodayScreen';
 import { GymScreen } from './screens/GymScreen';
@@ -7,6 +7,7 @@ import { SwimScreen } from './screens/SwimScreen';
 import { HabitsScreen } from './screens/HabitsScreen';
 import { ScheduleScreen } from './screens/ScheduleScreen';
 import { TekrasScreen } from './screens/TekrasScreen';
+import { ControlScreen } from './screens/ControlScreen';
 import { ProgressScreen } from './screens/ProgressScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { unlockAudio } from './lib/feedback';
@@ -15,7 +16,7 @@ import { scheduleMarks } from './scheduleStore';
 import { syncTekras, useTekras, useTekrasSync } from './tekrasStore';
 import { unseen } from './lib/tekras';
 
-type Tab = 'today' | 'schedule' | 'habits' | 'tekras' | 'progress' | 'settings';
+type Tab = 'today' | 'schedule' | 'habits' | 'tekras' | 'control' | 'progress' | 'settings';
 type Mode = { kind: 'gym' | 'swim'; sessionId: string; start: boolean } | null;
 
 const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
@@ -23,6 +24,7 @@ const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: 'schedule', label: 'Horario', icon: CalendarClock },
   { id: 'habits', label: 'Hábitos', icon: CircleCheckBig },
   { id: 'tekras', label: 'Tekras', icon: BriefcaseBusiness },
+  { id: 'control', label: 'Control de la compu', icon: MonitorSmartphone },
   { id: 'progress', label: 'Progreso', icon: ChartNoAxesColumn },
   { id: 'settings', label: 'Ajustes', icon: LayoutGrid },
 ];
@@ -92,6 +94,7 @@ function Shell() {
         {tab === 'schedule' && <ScheduleScreen />}
         {tab === 'habits' && <HabitsScreen />}
         {tab === 'tekras' && <TekrasScreen />}
+        {tab === 'control' && <ControlScreen />}
         {tab === 'progress' && <ProgressScreen />}
         {tab === 'settings' && <SettingsScreen />}
       </main>

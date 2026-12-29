@@ -67,6 +67,18 @@ La sección **Tekras** muestra tus tareas de trabajo y tu jornada desde `avances
 
 El código está en `server/tekras.js`, `src/tekrasStore.ts`, `src/lib/push.ts` y `src/screens/TekrasScreen.tsx`; los avisos se reciben en `sw/sw.js`.
 
+## Control de la compu
+
+La sección **Control** maneja tu computadora: volumen, lo que suena, aplicaciones, pantalla en
+vivo y capturas, mouse, teclado y energía. Necesita el programa **Control PC** (Windows) abierto
+en la compu; se vincula una vez con la clave que muestra.
+
+- El servidor (`server/remote.js`) solo pasa mensajes. Van cifrados y firmados entre el teléfono y
+  la compu con una clave que el servidor no conoce (`src/lib/remote.ts`).
+- El teléfono, además, necesita sesión: sin `APP_USER` y `APP_PASSWORD` no funciona.
+- Solo hay conexión mientras la sección está abierta, y un teléfono a la vez.
+- La clave se guarda en el teléfono y **no** va en el respaldo.
+
 ## Subir a GitHub
 
 Repositorio: <https://github.com/Gotkissss/Ejercicio>. En la carpeta del proyecto, la primera vez:

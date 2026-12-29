@@ -29,6 +29,6 @@ function serviceWorker(): Plugin {
 export default defineConfig({
   plugins: [react(), serviceWorker()],
   server: {
-    proxy: { '/api': 'http://localhost:3000' },
+    proxy: { '/api': 'http://localhost:3000', '/remote': { target: 'ws://localhost:3000', ws: true } },
   },
 });

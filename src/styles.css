@@ -2015,6 +2015,277 @@ button.ex-card {
   color: var(--red);
 }
 
+/* ---------- Control de la compu ---------- */
+.control-key {
+  letter-spacing: 0.06em;
+}
+.control-search {
+  width: 100%;
+  min-height: 54px;
+  border-radius: 999px;
+  background: var(--card);
+  padding: 8px 20px;
+  font-size: 1rem;
+}
+.slider {
+  appearance: none;
+  -webkit-appearance: none;
+  display: block;
+  width: 100%;
+  height: 40px;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 99px;
+  background:
+    linear-gradient(90deg, var(--r2), var(--r3)) 0 / var(--v) 100% no-repeat,
+    #38383c;
+}
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -9px;
+  border-radius: 50%;
+  background: #fff;
+}
+.slider::-moz-range-track {
+  height: 6px;
+  border-radius: 99px;
+  background:
+    linear-gradient(90deg, var(--r2), var(--r3)) 0 / var(--v) 100% no-repeat,
+    #38383c;
+}
+.slider::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+.slider:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.media {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.media-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.media-time {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -6px;
+}
+.media-keys {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: min(10px, 2vw);
+}
+.media .btn-round,
+.pc-row > .btn-round {
+  background: var(--card-2);
+}
+.media .btn-round {
+  width: min(48px, 12.8vw);
+  height: min(48px, 12.8vw);
+}
+.media .btn-round.main {
+  width: min(68px, 18vw);
+  height: min(68px, 18vw);
+  background: #fff;
+  color: #0a0a0a;
+}
+.media .btn-round.num {
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+.app-icon {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: #242427;
+  color: var(--muted);
+}
+.pc-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--card);
+  border-radius: 20px;
+  padding: 12px 14px;
+}
+.pc-row h3 {
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+.pc-window {
+  background: var(--card);
+  border: 1.5px solid transparent;
+  border-radius: 20px;
+}
+.pc-window.is-front {
+  background:
+    linear-gradient(var(--card), var(--card)) padding-box,
+    linear-gradient(110deg, var(--r1), var(--r2), var(--r3), var(--r4)) border-box;
+}
+.pc-window .pc-row {
+  background: none;
+}
+.pc-pick {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  padding: 0;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+}
+.pc-title {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 14px 14px;
+}
+.pc-actions .btn {
+  flex: 1 1 auto;
+  min-height: 46px;
+  padding: 8px 14px;
+  font-size: 0.92rem;
+}
+.app-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 10px;
+}
+.app-grid button {
+  appearance: none;
+  border: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 112px;
+  padding: 14px 6px 10px;
+  border-radius: 20px;
+  background: var(--card);
+  color: var(--soft);
+  font: inherit;
+  font-size: 0.8rem;
+  line-height: 1.25;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.app-grid button:active {
+  filter: brightness(1.4);
+}
+.app-grid button > span:last-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.pc-screen {
+  background: var(--card);
+  border-radius: 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+}
+.pc-screen > p {
+  place-self: center;
+  text-align: center;
+  padding: 0 24px;
+}
+.pc-screen img {
+  display: block;
+  max-width: none;
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: pan-x pan-y;
+}
+.pc-tools,
+.pc-type {
+  display: flex;
+  gap: 10px;
+}
+.pc-type .input {
+  min-height: 52px;
+  border-radius: 999px;
+  background: var(--card);
+  padding: 8px 20px;
+  font-size: 1rem;
+}
+.touchpad {
+  height: 240px;
+  border: 1.5px solid var(--line);
+  border-radius: 24px;
+  background: var(--card);
+  display: grid;
+  place-items: end center;
+  padding-bottom: 14px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.touchpad.is-drag {
+  border-color: transparent;
+  background:
+    linear-gradient(var(--card), var(--card)) padding-box,
+    linear-gradient(110deg, var(--r1), var(--r2), var(--r3), var(--r4)) border-box;
+}
+.pc-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pc-keys .btn {
+  flex: 1 1 auto;
+  min-width: 64px;
+  min-height: 48px;
+  padding: 8px 14px;
+  font-size: 0.94rem;
+}
+.pc-photo {
+  width: 100%;
+  border-radius: 14px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

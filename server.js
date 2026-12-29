@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { Readable } from 'node:stream';
 import { createHabits } from './server/habits.js';
 import { createNotion } from './server/notion.js';
+import { attachRemote } from './server/remote.js';
 import { createSchedule } from './server/schedule.js';
 import { createSession, loginPage } from './server/session.js';
 import { createTekras } from './server/tekras.js';
@@ -29,14 +30,15 @@ const notion = NOTION_TOKEN ? createNotion({ token: NOTION_TOKEN }) : null;
 const habits = notion && createHabits(notion, process.env.NOTION_HABITS_DB);
 const schedule = notion && createSchedule(notion, habits, process.env.NOTION_SCHEDULE_PAGE);
 
+const session = AUTH_ENABLED ? createSession({ user: APP_USER.trim(), password: APP_PASSWORD }) : null;
+
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1); // solo se confía en el proxy de Railway
 
 app.get('/healthz', (_req, res) => res.json({ ok: true }));
 
-if (AUTH_ENABLED) {
-  const session = createSession({ user: APP_USER.trim(), password: APP_PASSWORD });
+if (session) {
   // Lo que el teléfono pide sin sesión para instalar la app: solo íconos y manifest.
   const PUBLIC = /^\/(icons\/[\w-]+\.png|icon\.svg|manifest\.webmanifest)$/;
 
@@ -208,7 +210,7 @@ app.use((req, res, next) => {
   });
 });
 
-app.listen(PORT, '0.0.0.0', () => {
+const server = app.listen(PORT, '0.0.0.0', () => {
   console.log(`Mi Rutina escuchando en el puerto ${PORT}`);
   console.log(`Contraseña: ${AUTH_ENABLED ? 'activada' : 'desactivada (APP_USER/APP_PASSWORD no definidos)'}`);
   console.log(`MuscleWiki API: ${MUSCLEWIKI_API_KEY ? 'activada' : 'desactivada'}`);
@@ -223,3 +225,6 @@ app.listen(PORT, '0.0.0.0', () => {
       .catch((err) => console.error('[schedule]', err.message));
   }
 });
+
+// Control de la compu: sin contraseña configurada, ningún teléfono puede entrar.
+attachRemote(server, { allowed: (req) => session !== null && session.read(req.headers.cookie) !== null });
