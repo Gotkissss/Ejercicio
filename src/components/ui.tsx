@@ -22,6 +22,19 @@ export function SwitchRow({ title, hint, checked, onChange }: { title: string; h
   );
 }
 
+/** Pestañas dentro de una sección. `mini` es el segundo nivel. */
+export function Seg<T extends string>({ items, value, onChange, label, mini }: { items: readonly (readonly [T, string])[]; value: T; onChange: (v: T) => void; label: string; mini?: boolean }) {
+  return (
+    <div className={`seg ${mini ? 'seg-mini' : ''}`} role="group" aria-label={label}>
+      {items.map(([v, text]) => (
+        <button key={v} className={value === v ? 'active' : ''} aria-pressed={value === v} onClick={() => onChange(v)}>
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 type Tone = 'info' | 'warning' | 'success' | 'swim';
 const ICONS = { info: Info, warning: CircleAlert, success: CircleCheck, swim: Waves };
 

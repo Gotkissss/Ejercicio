@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
-import { cleanKey, createChannel, isKey, prettyKey, search } from '../src/lib/remote';
+import { alarmLabel, cleanKey, createChannel, isKey, keyFrom, prettyKey, search } from '../src/lib/remote';
 // @ts-expect-error módulo JS del servidor, sin tipos
 import { attachRemote } from '../server/remote.js';
 
@@ -51,6 +51,28 @@ describe('clave', () => {
     expect(isKey('abcd efgh 2345 wxyz')).toBe(true);
     expect(isKey('ABCD-EFGH')).toBe(false);
     expect(prettyKey('abcdefgh2345wxyz')).toBe(KEY);
+  });
+});
+
+describe('código QR', () => {
+  it('saca la clave del enlace y rechaza cualquier otra cosa', () => {
+    expect(keyFrom('https://mi.app/#control=ABCDEFGH2345WXYZ')).toBe('ABCDEFGH2345WXYZ');
+    expect(keyFrom('https://mi.app/')).toBeNull();
+    expect(keyFrom('https://mi.app/#control=ABCD')).toBeNull();
+    expect(keyFrom('WIFI:S:casa;P:ABCDEFGH2345WXYZ;;')).toBeNull();
+  });
+});
+
+describe('alarma', () => {
+  const night = new Date(2026, 11, 28, 23, 30);
+  it('dice cuándo suena', () => {
+    expect(alarmLabel('2026-12-29T05:00:00', night)).toBe('mañana a las 5:00 a. m.');
+    expect(alarmLabel('2026-12-29T01:05:00', new Date(2026, 11, 29, 0, 30))).toBe('hoy a la 1:05 a. m.');
+  });
+  it('no promete una alarma que no es de esta noche', () => {
+    expect(alarmLabel('2026-12-31T05:00:00', night)).toBeNull();
+    expect(alarmLabel('2026-12-28T05:00:00', night)).toBeNull();
+    expect(alarmLabel(null, night)).toBeNull();
   });
 });
 

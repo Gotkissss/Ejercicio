@@ -265,11 +265,23 @@ p {
   flex: 1;
   background: none;
   border: 0;
-  color: #77777d;
-  min-height: 68px;
-  display: grid;
-  place-items: center;
+  color: #85858b;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 500;
+  min-height: 66px;
+  padding: 8px 0 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
   cursor: pointer;
+  touch-action: manipulation;
+}
+.tab-icon {
+  position: relative;
+  display: grid;
 }
 .tab.active {
   color: var(--text);
@@ -845,6 +857,24 @@ button.ex-card {
 .seg button.active {
   background: #fff;
   color: #0a0a0a;
+}
+/* Segundo nivel: más chico y sin blanco, para que no compita con el de arriba. */
+.seg-mini {
+  width: 210px;
+  margin: 0 auto;
+  background: none;
+  padding: 0;
+}
+.seg-mini button {
+  min-height: 44px;
+  font-size: 0.94rem;
+}
+.seg-mini button.active {
+  background: var(--card-2);
+  color: var(--text);
+}
+.section {
+  padding-top: 16px;
 }
 .input,
 .select {
@@ -2112,6 +2142,51 @@ button.ex-card {
   font: inherit;
   font-size: 0.95rem;
   font-weight: 500;
+}
+.night-card {
+  appearance: none;
+  border: 1.5px solid transparent;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  border-radius: 22px;
+  padding: 16px 18px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  cursor: pointer;
+  background:
+    linear-gradient(var(--card), var(--card)) padding-box,
+    linear-gradient(110deg, var(--r1), var(--r2), var(--r3), var(--r4)) border-box;
+}
+.night-card > svg {
+  flex: none;
+  color: var(--soft);
+}
+.scan {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 28px;
+  overflow: hidden;
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--card), var(--card)) padding-box,
+    linear-gradient(110deg, var(--r1), var(--r2), var(--r3), var(--r4)) border-box;
+}
+.scan video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.scan p {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  padding: 24px;
+  background: var(--card);
 }
 .app-icon {
   width: 44px;

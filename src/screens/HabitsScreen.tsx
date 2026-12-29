@@ -6,17 +6,15 @@ import { localDate } from '../lib/units';
 import { habitMarks } from '../habitsStore';
 import { useStore } from '../store';
 import { SyncNote } from '../components/SyncNote';
-import { Ring } from '../components/ui';
-import { Vices } from '../components/Vices';
+import { Ring, Seg } from '../components/ui';
 
 const DAY_NAMES = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const dayNumber = (iso: string) => Number(iso.slice(8));
 
-type View = 'day' | 'week' | 'vices';
+type View = 'day' | 'week';
 const VIEWS: [View, string][] = [
   ['day', 'Hoy'],
   ['week', 'Semana'],
-  ['vices', 'Vicios'],
 ];
 
 export function HabitsScreen() {
@@ -44,19 +42,10 @@ export function HabitsScreen() {
 
   return (
     <div>
-      <div className="seg" role="group" aria-label="Vista">
-        {VIEWS.map(([v, label]) => (
-          <button key={v} className={view === v ? 'active' : ''} aria-pressed={view === v} onClick={() => setView(v)}>
-            {label}
-          </button>
-        ))}
-      </div>
+      <Seg items={VIEWS} value={view} onChange={setView} label="Vista" mini />
+      <SyncNote {...{ status, message, waiting }} onRetry={() => void habitMarks.sync()} />
 
-      {view !== 'vices' && <SyncNote {...{ status, message, waiting }} onRetry={() => void habitMarks.sync()} />}
-
-      {view === 'vices' ? (
-        <Vices />
-      ) : habits.length === 0 ? (
+      {habits.length === 0 ? (
         status === 'loading' ? (
           <p className="habits-empty muted center">Leyendo tus hábitos de Notion…</p>
         ) : (

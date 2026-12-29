@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Lock, MonitorOff, Moon, Pause, Play, Power, RotateCcw, SkipBack, SkipForward, Volume2, VolumeX, type LucideIcon } from 'lucide-react';
+import { ChevronRight, Lock, Moon, MoonStar, Pause, Play, Power, RotateCcw, SkipBack, SkipForward, Volume2, VolumeX, type LucideIcon } from 'lucide-react';
 import { useNow } from '../../hooks/useNow';
 import type { PcState } from '../../lib/remote';
 import { formatClock } from '../../lib/timer';
@@ -7,7 +7,7 @@ import { patchPc, send, unpair, useRemote } from '../../remoteStore';
 import { Ring } from '../ui';
 import { AppIcon, run, Slider } from './tools';
 
-export function MainPanel({ pc }: { pc: PcState }) {
+export function MainPanel({ pc, onNight }: { pc: PcState; onNight: () => void }) {
   const setVol = (v: number) => {
     patchPc({ vol: v, mute: v > 0 ? false : pc.mute });
     send('vol', { v });
@@ -32,6 +32,14 @@ export function MainPanel({ pc }: { pc: PcState }) {
         <Slider value={pc.vol} label="Volumen de la compu" onSlide={setVol} disabled={!pc.audio} />
       </div>
       <NowPlaying pc={pc} />
+      <button className="night-card" onClick={onNight}>
+        <MoonStar size={26} strokeWidth={1.8} aria-hidden />
+        <span className="grow">
+          <h3>Irme a dormir</h3>
+          <span className="small muted">Cierra todo y deja lista la alarma</span>
+        </span>
+        <ChevronRight size={20} aria-hidden />
+      </button>
       {pc.apps.length > 0 && <Mixer pc={pc} />}
       <PowerButtons name={pc.pc} />
     </>
@@ -132,8 +140,7 @@ function Mixer({ pc }: { pc: PcState }) {
 
 const POWER: { a: string; label: string; icon: LucideIcon; ask?: string }[] = [
   { a: 'lock', label: 'Bloquear', icon: Lock, ask: '¿Bloquear la compu? Hasta que la desbloquees ahí no podrás usar el mouse, el teclado ni ver la pantalla desde aquí.' },
-  { a: 'screenoff', label: 'Apagar pantalla', icon: MonitorOff },
-  { a: 'sleep', label: 'Suspender', icon: Moon, ask: '¿Suspender la compu? No podrás despertarla desde aquí.' },
+  { a: 'sleep', label: 'Dejar en espera', icon: Moon, ask: '¿Dejar la compu en espera? Se apaga la pantalla y no podrás despertarla desde aquí. No cierra nada.' },
   { a: 'restart', label: 'Reiniciar', icon: RotateCcw, ask: '¿Reiniciar la compu en 30 segundos? Guarda lo que tengas abierto.' },
   { a: 'shutdown', label: 'Apagar', icon: Power, ask: '¿Apagar la compu en 30 segundos? No podrás encenderla desde aquí.' },
 ];

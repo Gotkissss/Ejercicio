@@ -48,8 +48,6 @@ export function SettingsScreen() {
 
   return (
     <div className="stack">
-      <h1>Ajustes</h1>
-
       <section className="stack-sm">
         <h2>Unidad de peso</h2>
       <div className="stack-sm">

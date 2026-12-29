@@ -15,6 +15,9 @@ export const cleanKey = (key: string) => key.toUpperCase().replace(/[^A-Z2-7]/g,
 export const isKey = (key: string) => cleanKey(key).length === 16;
 export const prettyKey = (key: string) => (cleanKey(key).slice(0, 16).match(/.{1,4}/g) ?? []).join('-');
 
+/** Clave dentro de lo que trae el QR (un enlace con #control=…) o null si es otra cosa. */
+export const keyFrom = (text: string) => /#control=([A-Z2-7]{16})$/i.exec(text.trim())?.[1].toUpperCase() ?? null;
+
 export function join(...parts: Uint8Array[]): Bytes {
   const all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let at = 0;
@@ -140,6 +143,27 @@ export interface InstalledApp {
   id: string;
   name: string;
 }
+
+// ---- Irme a dormir ----
+export interface NightPlan {
+  /** Hora local de la próxima alarma, sin zona. */
+  alarm: string | null;
+  habitguard: boolean;
+  plugged: boolean;
+  battery: number;
+  apps: { app: string; name: string; n: number; mb: number; win: boolean; keep: boolean }[];
+}
+
+/** "hoy a las 5:00" o "mañana a las 6:30"; null si no hay alarma en las próximas 24 horas. */
+export function alarmLabel(alarm: string | null, now = new Date()): string | null {
+  if (!alarm) return null;
+  const at = new Date(alarm);
+  const left = at.getTime() - now.getTime();
+  if (left < 0 || left > 86_400_000) return null;
+  const h = at.getHours();
+  return `${at.getDate() === now.getDate() ? 'hoy' : 'mañana'} a la${h % 12 === 1 ? '' : 's'} ${h % 12 || 12}:${String(at.getMinutes()).padStart(2, '0')} ${h < 12 ? 'a. m.' : 'p. m.'}`;
+}
+export const listNames = (names: string[]) => new Intl.ListFormat('es').format(names);
 
 /** Busca sin importar tildes ni mayúsculas. */
 export const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();

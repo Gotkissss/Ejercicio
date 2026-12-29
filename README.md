@@ -4,7 +4,7 @@ App web personal (PWA) para seguir la rutina de gimnasio y natación, con tempor
 
 - **Frontend:** Vite + React + TypeScript (CSS simple, sin librerías de UI).
 - **Servidor:** Express mínimo (`server.js`) que sirve el build y, opcionalmente, exige usuario y contraseña.
-- **Entrenamientos:** solo en tu dispositivo (IndexedDB, con respaldo en localStorage). Exportar/Importar en JSON desde **Ajustes**.
+- **Entrenamientos:** solo en tu dispositivo (IndexedDB, con respaldo en localStorage). Exportar/Importar en JSON desde **Entreno → Ajustes**.
 - **Hábitos:** en tu Habit Tracker de Notion, a través del servidor. El teléfono guarda una copia para usarlos sin internet.
 
 ## Uso local
@@ -54,7 +54,7 @@ Usa el mismo `NOTION_TOKEN`. `NOTION_SCHEDULE_PAGE` (opcional) fija el id de la 
 
 ## Vicios
 
-Los contadores de **Hábitos → Vicios** se guardan solo en el teléfono y van incluidos en **Ajustes → Exportar respaldo**.
+Los contadores de **Mi día → Vicios** se guardan solo en el teléfono y van incluidos en **Entreno → Ajustes → Exportar respaldo**.
 
 ## Tekras (panel de avance)
 
@@ -69,9 +69,12 @@ El código está en `server/tekras.js`, `src/tekrasStore.ts`, `src/lib/push.ts` 
 
 ## Control de la compu
 
-La sección **Control** maneja tu computadora: volumen, lo que suena, aplicaciones, pantalla en
+La sección **Compu** maneja tu computadora: volumen, lo que suena, aplicaciones, pantalla en
 vivo y capturas, mouse, teclado y energía. Necesita el programa **Control PC** (Windows) abierto
-en la compu; se vincula una vez con la clave que muestra.
+en la compu; se vincula una vez escaneando el código que muestra.
+
+**Irme a dormir** cierra todo (menos HabitGuard, el audio y Windows) y deja la compu en espera; la
+despierta la tarea de la alarma. Si algo quedó sin guardar, pregunta antes.
 
 - El servidor (`server/remote.js`) solo pasa mensajes. Van cifrados y firmados entre el teléfono y
   la compu con una clave que el servidor no conoce (`src/lib/remote.ts`).
@@ -129,7 +132,7 @@ Se abre a pantalla completa, con tema oscuro, y funciona sin internet en el gimn
 
 - **Temporizadores:** se calculan con timestamps (`Date.now()`), así que el tiempo es exacto aunque apagues la pantalla o cambies de app. Pero el navegador **no puede sonar ni vibrar mientras la pantalla está apagada**: por eso la app pide mantener la pantalla encendida (Screen Wake Lock). Si la apagas, al volver verás el tiempo correcto y sonará el aviso.
 - **Sonido en iPhone:** el audio se activa al tocar cualquier botón; revisa que el interruptor de silencio no esté activado. iOS no permite vibrar desde la web.
-- **Respaldos:** los datos viven solo en el navegador del teléfono. Si borras los datos de Safari/Chrome o desinstalas la app, se pierden. Exporta un respaldo en **Ajustes** de vez en cuando.
+- **Respaldos:** los datos viven solo en el navegador del teléfono. Si borras los datos de Safari/Chrome o desinstalas la app, se pierden. Exporta un respaldo en **Entreno → Ajustes** de vez en cuando.
 - **Semanas:** la semana 1 empieza en la fecha de "Inicio del programa" (Ajustes). Semanas 1–2: adaptación. Después de 8 semanas de entrenamiento se sugiere una de descarga (semanas 9, 18, 27...).
 
 ## Estructura
